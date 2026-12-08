@@ -1,0 +1,38 @@
+// Cuentas del mapa: zona de servicio, distancias y precio sugerido.
+import type { Tarifa } from './datos';
+
+export interface LatLng { lat: number; lng: number; }
+
+// Centro del casco urbano de Bosconia, Cesar.
+export const BOSCONIA: LatLng = { lat: 9.9711, lng: -73.8882 };
+
+// La app solo trabaja dentro de este radio alrededor de Bosconia (incluye las salidas por las carreteras).
+export const RADIO_SERVICIO_KM = 6;
+
+export function distanciaKm(a: LatLng, b: LatLng): number {
+  const R = 6371;
+  const rad = (g: number) => (g * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+// Por las calles siempre se anda más que en línea recta: se suma un 30 %.
+export function distanciaPorCalleKm(a: LatLng, b: LatLng): number {
+  return distanciaKm(a, b) * 1.3;
+}
+
+export function dentroDeBosconia(p: LatLng): boolean {
+  return distanciaKm(BOSCONIA, p) <= RADIO_SERVICIO_KM;
+}
+
+// Precio sugerido redondeado a $500, nunca menor que la mínima.
+export function precioSugerido(t: Tarifa, km: number): number {
+  const bruto = t.base + t.por_km * km;
+  return Math.max(t.minima, Math.round(bruto / 500) * 500);
+}
+
+export function textoDistancia(km: number): string {
+  return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toLocaleString('es-CO', { maximumFractionDigits: 1 })} km`;
+}

@@ -27,13 +27,22 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
 
 ## Pantallas
 - Ingreso y Registro (pasajero o conductor; el conductor registra su vehículo y queda "en revisión").
-- Pasajero (`PasajeroInicio.tsx`): escoger moto/motocarro/carro. Falta: mapa, origen/destino, oferta de precio.
+- Pasajero (`PasajeroInicio.tsx`): mapa (`Mapa.tsx`, Leaflet + OpenStreetMap, pines dibujados, sin imágenes de internet),
+  A = dónde lo recogen (GPS "Mi ubicación" o tocar el mapa), B = a dónde va, referencia escrita en cada punto,
+  vehículo, oferta de precio con −/+ de $500 (parte del sugerido, nunca menos de la mínima), pago en efectivo.
+  Al pedir crea el viaje (estado "buscando") y pasa a la pantalla de espera: subir/bajar oferta o cancelar.
+- Zona de servicio (`src/lib/geo.ts`): círculo de 6 km alrededor del centro de Bosconia (9.9711, -73.8882); fuera no se
+  puede marcar. Distancia = línea recta × 1,3 (no hay servicio de rutas). Precio sugerido = arranque + por_km × km,
+  redondeado a $500, mínimo la tarifa mínima. Tarifas por vehículo en Ajustes del administrador (config.tarifas).
+- Colección futura `viajes`: pasajero_id/nombre/telefono, tipo_vehiculo, origen/destino {lat,lng,referencia},
+  distancia_km, precio_sugerido, precio_ofrecido, pago "efectivo", estado buscando|aceptado|en_curso|terminado|cancelado,
+  creado, cancelado_por. Un pasajero solo puede tener un viaje activo.
 - Conductor (`ConductorInicio.tsx`): estado de la cuenta, saldo, conectarse/desconectarse, movimientos de saldo.
 - Administrador (`AdminInicio.tsx`): indicadores, conductores (aprobar, rechazar/suspender con motivo, recargar saldo,
-  WhatsApp), pasajeros, ajustes (comisión fija).
+  WhatsApp), pasajeros, ajustes (comisión fija y tarifas por vehículo: arranque, por km, mínima).
 
 ## Orden de trabajo acordado
-1. Base (hecho). 2. Pasajero: mapa de Bosconia (OpenStreetMap/Leaflet, gratis), origen y destino, ofrecer precio.
+1. Base (hecho). 2. Pasajero: mapa, origen y destino, ofrecer precio (hecho).
 3. Conductor: solicitudes cercanas, aceptar o contraofertar, iniciar y terminar viaje (descuenta comisión).
 4. Administrador: lo que falte (viajes, reportes). 5. Entregas. 6. Firebase, notificaciones con sonido, APK.
 

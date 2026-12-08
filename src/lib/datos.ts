@@ -41,9 +41,49 @@ export interface MovimientoSaldo {
   nota?: string;
 }
 
+// Tarifa con la que la app SUGIERE el precio. El pasajero puede ofrecer otro (regateo), pero nunca menos de la mínima.
+export interface Tarifa {
+  base: number; // pesos al arrancar
+  por_km: number; // pesos por kilómetro
+  minima: number; // la carrera más barata posible
+}
+
 // Documento futuro: `config/general`
 export interface Config {
   comision_fija: number; // pesos que se descuentan al conductor por cada carrera
+  tarifas: Record<TipoVehiculo, Tarifa>;
+}
+
+export const TARIFAS_INICIALES: Record<TipoVehiculo, Tarifa> = {
+  moto: { base: 2000, por_km: 1000, minima: 3000 },
+  motocarro: { base: 2500, por_km: 1200, minima: 4000 },
+  carro: { base: 4000, por_km: 1800, minima: 6000 },
+};
+
+export interface Punto {
+  lat: number;
+  lng: number;
+  referencia: string; // "frente a la iglesia", "casa azul de la esquina"…
+}
+
+export type EstadoViaje = 'buscando' | 'aceptado' | 'en_curso' | 'terminado' | 'cancelado';
+
+// Colección futura: `viajes`
+export interface Viaje {
+  id: string;
+  pasajero_id: string;
+  pasajero_nombre: string;
+  pasajero_telefono: string;
+  tipo_vehiculo: TipoVehiculo;
+  origen: Punto;
+  destino: Punto;
+  distancia_km: number; // aproximada (línea recta × 1,3)
+  precio_sugerido: number;
+  precio_ofrecido: number;
+  pago: 'efectivo';
+  estado: EstadoViaje;
+  creado: number;
+  cancelado_por?: 'pasajero' | 'conductor' | 'admin';
 }
 
 interface Base {
@@ -51,6 +91,7 @@ interface Base {
   claves: Record<string, string>; // id de usuario -> huella del PIN (Firebase Auth lo reemplaza)
   movimientos: MovimientoSaldo[];
   config: Config;
+  viajes: Viaje[];
 }
 
 const LLAVE = 'bosconiago:datos';
@@ -97,10 +138,14 @@ async function base(): Promise<Base> {
       usuarios: [admin],
       claves: { admin: await huella(ADMIN_PRUEBA.pin) },
       movimientos: [],
-      config: { comision_fija: 1000 },
+      config: { comision_fija: 1000, tarifas: TARIFAS_INICIALES },
+      viajes: [],
     };
     guardar();
   }
+  // Datos guardados con una versión anterior de la app: se completan sin perder nada.
+  memoria.viajes ??= [];
+  memoria.config.tarifas = { ...TARIFAS_INICIALES, ...(memoria.config.tarifas ?? {}) };
   return memoria;
 }
 
@@ -181,7 +226,8 @@ export async function listarUsuarios(): Promise<Usuario[]> {
 }
 
 export async function leerConfig(): Promise<Config> {
-  return { ...(await base()).config };
+  const c = (await base()).config;
+  return { ...c, tarifas: { ...c.tarifas } };
 }
 
 export async function movimientosDe(conductorId: string): Promise<MovimientoSaldo[]> {
@@ -221,6 +267,9 @@ export async function recargarSaldo(conductorId: string, valor: number, por: str
 
 export async function guardarConfig(c: Config) {
   if (!Number.isFinite(c.comision_fija) || c.comision_fija < 0) throw new Error('Escriba una comisión válida.');
+  for (const [tipo, t] of Object.entries(c.tarifas) as [TipoVehiculo, Tarifa][]) {
+    if ([t.base, t.por_km, t.minima].some((v) => !Number.isFinite(v) || v < 0)) throw new Error(`Revise la tarifa de ${NOMBRE_VEHICULO[tipo]}.`);
+  }
   const b = await base();
   b.config = { ...c };
   // Quien ya no alcanza a pagar una carrera queda desconectado.
@@ -239,6 +288,59 @@ export async function cambiarEnLinea(id: string, enLinea: boolean) {
     if ((u.saldo ?? 0) < b.config.comision_fija) throw new Error('No tiene saldo suficiente. Recargue con el administrador.');
   }
   u.en_linea = enLinea;
+  guardar();
+}
+
+// ---------- Viajes ----------
+
+const ESTADOS_ACTIVOS: EstadoViaje[] = ['buscando', 'aceptado', 'en_curso'];
+
+export interface DatosViaje {
+  tipo_vehiculo: TipoVehiculo;
+  origen: Punto;
+  destino: Punto;
+  distancia_km: number;
+  precio_sugerido: number;
+  precio_ofrecido: number;
+}
+
+export async function pedirViaje(pasajero: Usuario, d: DatosViaje): Promise<Viaje> {
+  const b = await base();
+  if (b.viajes.some((v) => v.pasajero_id === pasajero.id && ESTADOS_ACTIVOS.includes(v.estado))) {
+    throw new Error('Ya tiene un viaje en curso.');
+  }
+  const minima = b.config.tarifas[d.tipo_vehiculo].minima;
+  if (d.precio_ofrecido < minima) throw new Error(`El precio mínimo para ${NOMBRE_VEHICULO[d.tipo_vehiculo].toLowerCase()} es ${pesos(minima)}.`);
+  const v: Viaje = {
+    id: nuevoId(), pasajero_id: pasajero.id, pasajero_nombre: pasajero.nombre, pasajero_telefono: pasajero.telefono,
+    ...d, pago: 'efectivo', estado: 'buscando', creado: Date.now(),
+  };
+  b.viajes.push(v);
+  guardar();
+  return v;
+}
+
+export async function viajeActivoDe(pasajeroId: string): Promise<Viaje | null> {
+  const b = await base();
+  return b.viajes.find((v) => v.pasajero_id === pasajeroId && ESTADOS_ACTIVOS.includes(v.estado)) ?? null;
+}
+
+export async function cambiarOferta(viajeId: string, precio: number) {
+  const b = await base();
+  const v = b.viajes.find((x) => x.id === viajeId);
+  if (!v || v.estado !== 'buscando') throw new Error('Este viaje ya no se puede cambiar.');
+  const minima = b.config.tarifas[v.tipo_vehiculo].minima;
+  if (precio < minima) throw new Error(`El precio mínimo es ${pesos(minima)}.`);
+  v.precio_ofrecido = precio;
+  guardar();
+}
+
+export async function cancelarViaje(viajeId: string, por: 'pasajero' | 'conductor' | 'admin') {
+  const b = await base();
+  const v = b.viajes.find((x) => x.id === viajeId);
+  if (!v || !ESTADOS_ACTIVOS.includes(v.estado)) return;
+  v.estado = 'cancelado';
+  v.cancelado_por = por;
   guardar();
 }
 

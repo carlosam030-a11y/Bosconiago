@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Users, Bike, Settings, Check, X, Plus, Phone } from 'lucide-react';
 import {
   cambiarEstadoConductor, guardarConfig, leerConfig, listarUsuarios, NOMBRE_VEHICULO, pesos, recargarSaldo,
-  type EstadoConductor, type Usuario,
+  type Config, type EstadoConductor, type Tarifa, type TipoVehiculo, type Usuario,
 } from '../lib/datos';
 import { useDatos, useSesion } from '../lib/sesion';
 import { IconoVehiculo } from '../componentes/Iconos';
@@ -183,27 +183,57 @@ function Pasajeros({ lista }: { lista: Usuario[] }) {
 
 function Ajustes() {
   const config = useDatos(leerConfig);
-  const [comision, setComision] = useState<string | null>(null);
+  const [borrador, setBorrador] = useState<Config | null>(null);
   const [mensaje, setMensaje] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
   if (!config) return null;
-  const valor = comision ?? String(config.comision_fija);
+  const c = borrador ?? config;
+
+  const numero = (t: string) => Number(t.replace(/\D/g, '') || 0);
+  const cambiarTarifa = (tipo: TipoVehiculo, campo: keyof Tarifa, valor: string) => {
+    setBorrador({ ...c, tarifas: { ...c.tarifas, [tipo]: { ...c.tarifas[tipo], [campo]: numero(valor) } } });
+    setMensaje(null);
+  };
 
   async function guardar() {
     try {
-      await guardarConfig({ ...config!, comision_fija: Number(valor.replace(/\D/g, '')) });
-      setMensaje({ tipo: 'ok', texto: 'Comisión guardada.' });
+      await guardarConfig(c);
+      setBorrador(null);
+      setMensaje({ tipo: 'ok', texto: 'Ajustes guardados.' });
     } catch (e) { setMensaje({ tipo: 'error', texto: (e as Error).message }); }
   }
 
   return (
-    <section className="tarjeta formulario">
-      <label className="campo"><span>Comisión fija por carrera (pesos)</span>
-        <input inputMode="numeric" value={Number(valor.replace(/\D/g, '') || 0).toLocaleString('es-CO')}
-          onChange={(e) => { setComision(e.target.value.replace(/\D/g, '')); setMensaje(null); }} />
-      </label>
-      <p className="apagado">Se descuenta del saldo del conductor en cada carrera terminada. Un conductor con saldo menor a la comisión no puede conectarse.</p>
+    <>
+      <section className="tarjeta formulario">
+        <label className="campo"><span>Comisión fija por carrera (pesos)</span>
+          <input inputMode="numeric" value={c.comision_fija.toLocaleString('es-CO')}
+            onChange={(e) => { setBorrador({ ...c, comision_fija: numero(e.target.value) }); setMensaje(null); }} />
+        </label>
+        <p className="apagado">Se descuenta del saldo del conductor en cada carrera terminada. Un conductor con saldo menor a la comisión no puede conectarse.</p>
+      </section>
+
+      <div className="subtitulo">Tarifas para el precio sugerido</div>
+      <p className="apagado nota-tarifas">El pasajero ve un precio sugerido = arranque + valor por km. Puede ofrecer más o menos, pero nunca menos de la mínima.</p>
+      {(Object.keys(NOMBRE_VEHICULO) as TipoVehiculo[]).map((tipo) => (
+        <section key={tipo} className="tarjeta formulario">
+          <div className="tarifa-cabeza"><span className="opcion-icono"><IconoVehiculo tipo={tipo} tamano={26} /></span><strong>{NOMBRE_VEHICULO[tipo]}</strong></div>
+          <div className="fila-3">
+            <label className="campo"><span>Arranque</span>
+              <input inputMode="numeric" value={c.tarifas[tipo].base.toLocaleString('es-CO')} onChange={(e) => cambiarTarifa(tipo, 'base', e.target.value)} />
+            </label>
+            <label className="campo"><span>Por km</span>
+              <input inputMode="numeric" value={c.tarifas[tipo].por_km.toLocaleString('es-CO')} onChange={(e) => cambiarTarifa(tipo, 'por_km', e.target.value)} />
+            </label>
+            <label className="campo"><span>Mínima</span>
+              <input inputMode="numeric" value={c.tarifas[tipo].minima.toLocaleString('es-CO')} onChange={(e) => cambiarTarifa(tipo, 'minima', e.target.value)} />
+            </label>
+          </div>
+          <small className="apagado">Ejemplo, carrera de 2 km: {pesos(Math.max(c.tarifas[tipo].minima, Math.round((c.tarifas[tipo].base + c.tarifas[tipo].por_km * 2) / 500) * 500))}</small>
+        </section>
+      ))}
+
       {mensaje && <Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso>}
-      <button className="boton boton-principal" onClick={() => void guardar()}>Guardar</button>
-    </section>
+      <button className="boton boton-principal" disabled={!borrador} onClick={() => void guardar()}>Guardar ajustes</button>
+    </>
   );
 }

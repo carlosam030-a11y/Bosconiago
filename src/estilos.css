@@ -200,3 +200,64 @@ input, textarea, select { font: inherit; color: inherit; }
 .ventana-titulo { font-weight: 800; font-size: 1.1rem; }
 @keyframes subir { from { transform: translateY(40px); opacity: 0; } }
 @media (min-width: 600px) { .ventana-fondo { align-items: center; } .ventana { border-radius: 20px; } }
+
+/* ---------- Mapa ---------- */
+.mapa { position: relative; width: 100%; background: #e8ede9; flex: none; }
+.mapa-lienzo { position: absolute; inset: 0; }
+.mapa-sin-fondo .mapa-lienzo {
+  background-color: #eef2ef;
+  background-image: linear-gradient(#dde5df 1px, transparent 1px), linear-gradient(90deg, #dde5df 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.mapa-aviso {
+  position: absolute; left: 10px; right: 58px; top: 10px; z-index: 500; background: rgba(255,255,255,.95);
+  border-radius: 10px; padding: 8px 10px; font-size: .8rem; color: var(--texto-suave); box-shadow: var(--sombra);
+}
+.pin-mapa { background: none; border: 0; }
+.leaflet-container { font: inherit; }
+.panel-viaje { margin-top: -18px; position: relative; z-index: 600; background: var(--fondo); border-radius: 20px 20px 0 0; padding-top: 18px; }
+
+/* ---------- Ruta A → B ---------- */
+.punto-ruta { border-radius: 12px; padding: 6px; margin: -6px; }
+.punto-ruta.activo { background: var(--verde-claro); }
+.punto-fila { display: flex; align-items: center; gap: 8px; }
+.punto-boton { flex: 1; display: flex; align-items: center; gap: 10px; border: 0; background: none; text-align: left; padding: 4px; min-width: 0; }
+.punto-texto { display: flex; flex-direction: column; min-width: 0; }
+.punto-texto small { color: var(--texto-suave); font-size: .8rem; }
+.punto-letra { flex: none; width: 26px; height: 26px; border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font-weight: 800; font-size: .8rem; }
+.letra-A { background: var(--verde-medio); }
+.letra-B { background: #d99a00; }
+.punto-referencia { width: 100%; margin-top: 6px; border: 1.5px solid var(--borde); border-radius: 10px; padding: 9px 10px; font-size: .92rem; background: var(--blanco); outline: none; }
+.punto-referencia:focus { border-color: var(--verde-medio); }
+.boton-gps { flex: none; display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 999px; padding: 8px 11px; background: var(--blanco); color: var(--verde); font-weight: 700; font-size: .8rem; box-shadow: var(--sombra); }
+.ruta-linea { margin: 4px 0 4px 18px; height: 14px; border-left: 2px dashed var(--borde); }
+.selector-vehiculo small { font-size: .7rem; font-weight: 500; color: var(--texto-suave); }
+
+/* ---------- Oferta de precio ---------- */
+.oferta { display: flex; flex-direction: column; gap: 10px; }
+.oferta-cabeza { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; font-weight: 700; }
+.oferta-cabeza small { font-weight: 500; color: var(--texto-suave); font-size: .8rem; }
+.oferta-control { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.oferta-control strong { font-size: 2rem; font-weight: 800; color: var(--verde); white-space: nowrap; }
+.oferta-control button { width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--verde-claro); color: var(--verde); display: grid; place-items: center; }
+.oferta-control button:disabled { opacity: .35; }
+.oferta-pie { display: flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--texto-suave); }
+
+/* ---------- Esperando ---------- */
+.buscando { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 20px 16px; }
+.buscando h2 { font-size: 1.15rem; }
+.buscando p { margin: 0; font-size: .9rem; }
+.buscando-icono { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--amarillo-claro); color: var(--verde); animation: latido 1.6s ease-in-out infinite; }
+@keyframes latido { 0%, 100% { box-shadow: 0 0 0 0 rgba(18,128,74,.35); } 50% { box-shadow: 0 0 0 14px rgba(18,128,74,0); } }
+.buscando-precio { font-size: 2rem; font-weight: 800; color: var(--verde); margin-top: 4px; }
+.ruta-resumen { display: flex; flex-direction: column; gap: 10px; font-size: .92rem; }
+.ruta-resumen div { display: flex; align-items: center; gap: 10px; }
+.chips-grandes button { padding: 10px 14px; font-size: .92rem; }
+.boton-rojo.boton { background: var(--rojo-claro); color: var(--rojo); }
+
+/* ---------- Ajustes ---------- */
+.fila-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tarifa-cabeza { display: flex; align-items: center; gap: 10px; }
+.tarifa-cabeza .opcion-icono { width: 40px; height: 40px; }
+.nota-tarifas { margin: -6px 0 0; font-size: .85rem; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
