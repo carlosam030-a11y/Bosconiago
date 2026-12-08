@@ -84,7 +84,8 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
   pueblo) o × 1,2 (hacia otro pueblo); no hay servicio de rutas. Precio sugerido = arranque + por_km × km,
   redondeado a $500, mínimo la tarifa mínima. Tarifas por vehículo en Ajustes del administrador (config.tarifas).
 - Colección futura `viajes`: pasajero_id/nombre/telefono, tipo_vehiculo, origen/destino {lat,lng,referencia},
-  distancia_km, precio_sugerido, precio_ofrecido, pago "efectivo", estado buscando|aceptado|en_curso|terminado|cancelado,
+  distancia_km, precio_sugerido, precio_ofrecido, pago (efectivo|nequi|daviplata|transferencia, lo escoge el pasajero
+  y lo ve el conductor; Carlos 2026-12-08), estado buscando|aceptado|en_curso|terminado|cancelado,
   creado, cancelado_por. Un pasajero solo puede tener un viaje activo.
 - Conductor (`ConductorInicio.tsx`): estado de la cuenta, saldo, conectarse/desconectarse, movimientos de saldo.
 - Administrador (`AdminInicio.tsx`): indicadores, conductores (aprobar, rechazar/suspender con motivo, recargar saldo,

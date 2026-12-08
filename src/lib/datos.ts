@@ -144,6 +144,11 @@ export interface Lugar {
   creado: number;
 }
 
+export type MetodoPago = 'efectivo' | 'nequi' | 'daviplata' | 'transferencia';
+export const NOMBRE_PAGO: Record<MetodoPago, string> = {
+  efectivo: 'Efectivo', nequi: 'Nequi', daviplata: 'Daviplata', transferencia: 'Otra transferencia',
+};
+
 export type EstadoViaje = 'buscando' | 'aceptado' | 'en_curso' | 'terminado' | 'cancelado';
 
 // Colección futura: `viajes`
@@ -159,7 +164,7 @@ export interface Viaje {
   precio_sugerido: number;
   precio_ofrecido: number;
   nota?: string; // comentario para el conductor ("llevo una maleta", "voy con un niño")
-  pago: 'efectivo';
+  pago: MetodoPago; // cómo le paga el pasajero al conductor (lo ve el conductor antes de aceptar)
   estado: EstadoViaje;
   creado: number;
   cancelado_por?: 'pasajero' | 'conductor' | 'admin';
@@ -439,6 +444,7 @@ export interface DatosViaje {
   precio_sugerido: number;
   precio_ofrecido: number;
   nota?: string;
+  pago: MetodoPago;
 }
 
 export async function pedirViaje(pasajero: Usuario, d: DatosViaje): Promise<void> {
@@ -448,7 +454,7 @@ export async function pedirViaje(pasajero: Usuario, d: DatosViaje): Promise<void
   try {
     await addDoc(collection(db, 'viajes'), limpiar({
       pasajero_id: pasajero.id, pasajero_nombre: pasajero.nombre, pasajero_telefono: pasajero.telefono,
-      ...d, pago: 'efectivo', estado: 'buscando', creado: Date.now(),
+      ...d, estado: 'buscando', creado: Date.now(),
     }));
   } catch (e) { throw mensajeError(e); }
 }

@@ -7,8 +7,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Banknote, ChevronRight, Clock, Crosshair, Minus, Package, Plus, Search, X } from 'lucide-react';
 import {
-  cambiarOferta, cancelarViaje, guardarReciente, leerConfig, leerRecientes, listarLugares, NOMBRE_VEHICULO, pedirViaje, pesos, viajeActivoDe,
-  type Punto, type TipoVehiculo, type Viaje,
+  cambiarOferta, cancelarViaje, guardarReciente, NOMBRE_PAGO, leerConfig, leerRecientes, listarLugares, NOMBRE_VEHICULO, pedirViaje, pesos, viajeActivoDe,
+  type MetodoPago, type Punto, type TipoVehiculo, type Viaje,
 } from '../lib/datos';
 import { BOSCONIA, dentroDeBosconia, destinoPermitido, distanciaPorCalleKm, precioSugerido, textoDistancia, type LatLng } from '../lib/geo';
 import { useDatos, useSesion } from '../lib/sesion';
@@ -232,6 +232,7 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
   const [tipo, setTipo] = useState<TipoVehiculo>('moto');
   const [oferta, setOferta] = useState<number | null>(null);
   const [nota, setNota] = useState('');
+  const [pago, setPago] = useState<MetodoPago>('efectivo');
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const km = distanciaPorCalleKm(origen, destino);
@@ -247,7 +248,7 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
     try {
       await pedirViaje(usuario, {
         tipo_vehiculo: tipo, origen, destino, distancia_km: Math.round(km * 10) / 10,
-        precio_sugerido: sugerido, precio_ofrecido: precio, nota: nota.trim() || undefined,
+        precio_sugerido: sugerido, precio_ofrecido: precio, nota: nota.trim() || undefined, pago,
       });
       guardarReciente(usuario.id, destino);
       if (origen.nombre && origen.nombre !== 'Mi ubicación actual') guardarReciente(usuario.id, origen);
@@ -303,9 +304,18 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
                 <strong>{pesos(precio)}</strong>
                 <button aria-label="Subir 500" onClick={() => setOferta(precio + 500)}><Plus size={22} /></button>
               </div>
-              <div className="oferta-pie"><Banknote size={16} /> Efectivo · los conductores aceptan o le proponen otro precio</div>
+              <div className="oferta-pie"><Banknote size={16} /> Los conductores aceptan o le proponen otro precio</div>
             </section>
           )}
+
+          <div className="campo"><span>¿Cómo va a pagar?</span>
+            <div className="chips">
+              {(Object.keys(NOMBRE_PAGO) as MetodoPago[]).map((m) => (
+                <button key={m} className={pago === m ? 'activo' : ''} onClick={() => setPago(m)}>{NOMBRE_PAGO[m]}</button>
+              ))}
+            </div>
+            <small>El conductor lo ve antes de aceptar. Si es transferencia, le paga directamente a él al llegar.</small>
+          </div>
 
           <label className="campo"><span>Comentario para el conductor <small>(opcional)</small></span>
             <input value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Ej: llevo una maleta, voy con un niño" maxLength={100} />
@@ -346,7 +356,7 @@ function Esperando({ viaje }: { viaje: Viaje }) {
             <h2>Buscando {NOMBRE_VEHICULO[viaje.tipo_vehiculo].toLowerCase()}…</h2>
             <p className="apagado">Los conductores cercanos ven su oferta. Aquí le saldrán sus respuestas con foto, placa y perfil.</p>
             <div className="buscando-precio">{pesos(viaje.precio_ofrecido)}</div>
-            <small className="apagado">{textoDistancia(viaje.distancia_km)} aprox. · efectivo</small>
+            <small className="apagado">{textoDistancia(viaje.distancia_km)} aprox. · pago: {NOMBRE_PAGO[viaje.pago] ?? 'Efectivo'}</small>
           </section>
 
           <section className="tarjeta ruta-resumen">
