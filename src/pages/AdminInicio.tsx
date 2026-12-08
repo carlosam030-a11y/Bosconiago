@@ -302,7 +302,7 @@ function Ajustes() {
               onChange={(e) => { setBorrador({ ...c, comision_fija: numero(e.target.value) }); setMensaje(null); }} />
           </label>
           <label className="campo"><span>Comisión carro (viajes fuera)</span>
-            <input inputMode="numeric" value={(c.comision_viaje ?? 500).toLocaleString('es-CO')}
+            <input inputMode="numeric" value={(c.comision_viaje ?? 1000).toLocaleString('es-CO')}
               onChange={(e) => { setBorrador({ ...c, comision_viaje: numero(e.target.value) }); setMensaje(null); }} />
           </label>
         </div>
@@ -345,13 +345,16 @@ function Ajustes() {
       <div className="subtitulo">Promociones de lanzamiento</div>
       <section className="tarjeta formulario">
         <div className="fila-2">
-          <label className="campo"><span>Regalo al aprobar un conductor</span>
+          <label className="campo"><span>Regalo moto y motocarro</span>
             <input inputMode="numeric" value={pr.bono_conductor.toLocaleString('es-CO')} onChange={(e) => cambiarPromo({ bono_conductor: numero(e.target.value) })} />
           </label>
           <label className="campo"><span>Solo para los primeros</span>
             <input inputMode="numeric" value={pr.cupo_bono} onChange={(e) => cambiarPromo({ cupo_bono: numero(e.target.value) })} />
           </label>
         </div>
+        <label className="campo"><span>Regalo conductor de carro</span>
+          <input inputMode="numeric" value={(pr.bono_carro ?? 3000).toLocaleString('es-CO')} onChange={(e) => cambiarPromo({ bono_carro: numero(e.target.value) })} />
+        </label>
         <small className="apagado">Ya se han regalado {pr.bonos_dados} de {pr.cupo_bono}. Se carga solo al saldo cuando usted aprueba al conductor (una vez por conductor). Ponga 0 para apagarlo.</small>
         <div className="fila-2">
           <label className="campo"><span>Carrera gratis después de</span>

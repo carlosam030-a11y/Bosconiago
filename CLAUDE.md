@@ -6,7 +6,7 @@ El dueño y administrador es Carlos. No programa: explícale en español sencill
 
 ## Negocio (decisiones de Carlos)
 - Carlos cobra una COMISIÓN FIJA por carrera, descontada del SALDO PREPAGO del conductor. Desde 2026-12-08:
-  moto y motocarro (carreras en Bosconia) = $300 (config.comision_fija); CARRO = $500 (config.comision_viaje).
+  moto y motocarro (carreras en Bosconia) = $300 (config.comision_fija); CARRO = $1.000 (config.comision_viaje; Carlos lo subió de $500).
   Conductor con saldo menor a SU comisión no puede conectarse (`comisionDe(config, tipo)`, regla comisionPara).
 - CARRO = solo VIAJES FUERA de Bosconia (Valledupar, Pueblo Nuevo, El Copey, La Loma…, hasta 160 km,
   RADIO_VIAJES_CARRO_KM). Sin precio estándar: el pasajero pide (precio opcional, 0 = "a convenir"), dice cuántos
@@ -134,7 +134,7 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
 
 ## Promociones de lanzamiento (Carlos 2026-12-08) — config.promo, `Fidelidad.tsx`
 - Conductor: al APROBARLO por primera vez se le regalan $1.500 de saldo = 5 carreras (bono_conductor; Carlos lo bajó de $2.000), solo a los primeros 50
-  (cupo_bono; contador bonos_dados en config). Movimiento "Regalo de bienvenida (conductor N de 50)". Carlos: 20 carreras era mucho.
+  (cupo_bono; contador bonos_dados en config). CARRO: $3.000 de regalo (promo.bono_carro), mismo cupo de 50. Movimiento "Regalo de bienvenida (conductor N de 50)". Carlos: 20 carreras era mucho.
 - Pasajero: cada 50 carreras pagadas (carreras_para_gratis; Carlos lo subió de 30) la 51 es GRATIS, vaya donde vaya (tope_gratis 0 = sin tope,
   editable). Cuentan solo terminadas ≥ 500 m y máx. 2/día con el mismo conductor (`calcularAvance`). El pasajero ve
   "12 de 50 · 24 % · le faltan 38" con barra en el inicio y al terminar. viaje.gratis = true; el conductor lo ve antes de

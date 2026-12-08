@@ -106,7 +106,7 @@ export interface Tarifa {
 // Documento futuro: `config/general`
 export interface Config {
   comision_fija: number; // pesos por carrera de moto y motocarro dentro de Bosconia (Carlos 2026-12-08: 300)
-  comision_viaje?: number; // pesos por viaje en carro fuera de Bosconia (Carlos 2026-12-08: 500)
+  comision_viaje?: number; // pesos por viaje en carro fuera de Bosconia (Carlos 2026-12-08: $1.000)
   tarifas: Record<TipoVehiculo, Tarifa>;
   // Cuenta donde los conductores consignan las recargas (Nequi de la esposa de Carlos).
   nequi?: { numero: string; titular: string; qr?: string };
@@ -119,19 +119,20 @@ export interface Config {
 
 // Promociones de lanzamiento (Carlos 2026-12-08).
 export interface Promo {
-  bono_conductor: number; // saldo de regalo al aprobar un conductor ($1.500 = 5 carreras de $300)
+  bono_conductor: number; // saldo de regalo al aprobar un conductor de moto/motocarro ($1.500 = 5 carreras de $300)
+  bono_carro?: number; // regalo al aprobar un conductor de CARRO ($3.000 = 3 viajes de $1.000)
   cupo_bono: number; // solo para los primeros N conductores (50)
   bonos_dados: number; // cuántos se han regalado ya
   carreras_para_gratis: number; // cada 50 carreras pagadas, la siguiente (51) es gratis (0 = apagado)
   tope_gratis: number; // valor máximo que cubre la carrera gratis (0 = sin tope)
 }
-export const PROMO_INICIAL: Promo = { bono_conductor: 1500, cupo_bono: 50, bonos_dados: 0, carreras_para_gratis: 50, tope_gratis: 0 };
+export const PROMO_INICIAL: Promo = { bono_conductor: 1500, bono_carro: 3000, cupo_bono: 50, bonos_dados: 0, carreras_para_gratis: 50, tope_gratis: 0 };
 
 // Moto y motocarro: carreras dentro de Bosconia (y pueblos cercanos). Carro: viajes fuera de Bosconia.
 export const SERVICIO: Record<TipoVehiculo, 'ciudad' | 'viaje'> = { moto: 'ciudad', motocarro: 'ciudad', carro: 'viaje' };
 
 export function comisionDe(c: Config, tipo?: TipoVehiculo): number {
-  return tipo && SERVICIO[tipo] === 'viaje' ? (c.comision_viaje ?? 500) : c.comision_fija;
+  return tipo && SERVICIO[tipo] === 'viaje' ? (c.comision_viaje ?? 1000) : c.comision_fija;
 }
 
 export const RECARGA_AUTO_INICIAL = { activa: true, max_por_recarga: 50000, max_por_dia: 100000 };
@@ -315,7 +316,7 @@ interface Vivo {
   viajeActivo: Viaje | null;
   viajeConductor: Viaje | null; // viaje que está haciendo el conductor
 }
-const CONFIG_INICIAL: Config = { comision_fija: 300, comision_viaje: 500, tarifas: TARIFAS_INICIALES, recarga_auto: RECARGA_AUTO_INICIAL, promo: PROMO_INICIAL };
+const CONFIG_INICIAL: Config = { comision_fija: 300, comision_viaje: 1000, tarifas: TARIFAS_INICIALES, recarga_auto: RECARGA_AUTO_INICIAL, promo: PROMO_INICIAL };
 const vivo: Vivo = { user: undefined, usuario: undefined, esAdmin: false, config: CONFIG_INICIAL, lugares: [], usuarios: [], viajeActivo: null, viajeConductor: null };
 const oyentes = new Set<() => void>();
 let quitarEscuchas: Unsubscribe[] = [];
@@ -537,13 +538,14 @@ export async function cambiarEstadoConductor(id: string, estado: EstadoConductor
       if (!su.exists()) throw new Error('Conductor no encontrado.');
       const promo: Promo = { ...PROMO_INICIAL, ...((sc.data()?.promo ?? {}) as Partial<Promo>) };
       const cambios: Record<string, unknown> = { estado_conductor: 'aprobado', motivo_estado: '' };
-      const darBono = su.data().bono_bienvenida == null && promo.bono_conductor > 0 && promo.bonos_dados < promo.cupo_bono;
+      const bono = su.data().vehiculo?.tipo === 'carro' ? (promo.bono_carro ?? 3000) : promo.bono_conductor;
+      const darBono = su.data().bono_bienvenida == null && bono > 0 && promo.bonos_dados < promo.cupo_bono;
       if (darBono) {
-        const saldo = (Number(su.data().saldo) || 0) + promo.bono_conductor;
+        const saldo = (Number(su.data().saldo) || 0) + bono;
         cambios.saldo = saldo;
-        cambios.bono_bienvenida = promo.bono_conductor;
+        cambios.bono_bienvenida = bono;
         t.set(doc(collection(db, 'movimientos_saldo')), {
-          conductor_id: id, tipo: 'ajuste', valor: promo.bono_conductor, saldo_despues: saldo, fecha: Date.now(), por,
+          conductor_id: id, tipo: 'ajuste', valor: bono, saldo_despues: saldo, fecha: Date.now(), por,
           nota: `Regalo de bienvenida (conductor ${promo.bonos_dados + 1} de ${promo.cupo_bono})`,
         });
         t.set(refC, { promo: { ...promo, bonos_dados: promo.bonos_dados + 1 } }, { merge: true });
