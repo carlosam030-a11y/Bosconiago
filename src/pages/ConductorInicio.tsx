@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Wallet, Clock, Radio, XCircle, Plus } from 'lucide-react';
-import { cambiarEnLinea, leerConfig, movimientosDe, pesos } from '../lib/datos';
+import { cambiarEnLinea, comisionDe, leerConfig, movimientosDe, pesos } from '../lib/datos';
 import { useDatos, useSesion } from '../lib/sesion';
 import PerfilConductor from '../componentes/PerfilConductor';
 import { MisRecargas, VentanaRecargar } from '../componentes/Recargar';
@@ -16,7 +16,7 @@ export default function ConductorInicio() {
   if (!usuario) return null;
   const estado = usuario.estado_conductor ?? 'pendiente';
   const saldo = usuario.saldo ?? 0;
-  const comision = config?.comision_fija ?? 0;
+  const comision = config ? comisionDe(config, usuario.vehiculo?.tipo) : 0;
   const carrerasQueAlcanza = comision > 0 ? Math.floor(saldo / comision) : 0;
   const sinSaldo = saldo < comision;
   const pocoSaldo = carrerasQueAlcanza < 3;

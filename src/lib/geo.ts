@@ -33,6 +33,14 @@ export function dentroDeBosconia(p: LatLng): boolean {
 export const RADIO_DESTINOS_KM = 55;
 
 export function destinoPermitido(p: LatLng): boolean {
+  return distanciaKm(BOSCONIA, p) <= RADIO_VIAJES_CARRO_KM;
+}
+
+// Viajes en carro fuera de Bosconia (Valledupar, Pueblo Nuevo, El Copey, La Loma…): hasta 160 km (Carlos 2026-12-08).
+export const RADIO_VIAJES_CARRO_KM = 160;
+
+// Moto y motocarro solo llegan hasta los pueblos cercanos.
+export function alcanzaMoto(p: LatLng): boolean {
   return distanciaKm(BOSCONIA, p) <= RADIO_DESTINOS_KM;
 }
 

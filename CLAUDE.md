@@ -5,8 +5,13 @@ el precio y el conductor acepta o contraoferta). Más adelante también entregas
 El dueño y administrador es Carlos. No programa: explícale en español sencillo, paso a paso, sin jerga.
 
 ## Negocio (decisiones de Carlos)
-- Carlos cobra una COMISIÓN FIJA por carrera, descontada del SALDO PREPAGO del conductor (lo recarga el administrador).
-  Conductor con saldo menor a la comisión no puede conectarse.
+- Carlos cobra una COMISIÓN FIJA por carrera, descontada del SALDO PREPAGO del conductor. Desde 2026-12-08:
+  moto y motocarro (carreras en Bosconia) = $300 (config.comision_fija); CARRO = $500 (config.comision_viaje).
+  Conductor con saldo menor a SU comisión no puede conectarse (`comisionDe(config, tipo)`, regla comisionPara).
+- CARRO = solo VIAJES FUERA de Bosconia (Valledupar, Pueblo Nuevo, El Copey, La Loma…, hasta 160 km,
+  RADIO_VIAJES_CARRO_KM). Sin precio estándar: el pasajero pide (precio opcional, 0 = "a convenir"), dice cuántos
+  viajan (1-4) y cuándo sale ("ahora" o HH:MM); los conductores de carro responden con su precio.
+  Moto/motocarro: destinos en Bosconia y pueblos cercanos (≤ 55 km) con precio sugerido y regateo.
 - Parte legal: se estructura como las plataformas grandes (DiDi/Uber): viaje = arrendamiento de vehículo con conductor, más entregas.
 - Se lanza con viajes de personas desde el principio (no solo entregas).
 

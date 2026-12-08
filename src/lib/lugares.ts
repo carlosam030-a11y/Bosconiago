@@ -1,7 +1,7 @@
 // Búsqueda de lugares: primero los sitios que cargó el administrador (funcionan sin señal),
 // después los resultados de Google Maps, solo dentro de Bosconia.
 import type { CategoriaLugar, Lugar } from './datos';
-import { BOSCONIA, RADIO_DESTINOS_KM, RADIO_SERVICIO_KM, dentroDeBosconia, destinoPermitido } from './geo';
+import { BOSCONIA, RADIO_VIAJES_CARRO_KM, RADIO_SERVICIO_KM, dentroDeBosconia, destinoPermitido } from './geo';
 import { cargarGoogle } from './google';
 
 export const CATEGORIAS: { id: CategoriaLugar; nombre: string }[] = [
@@ -81,7 +81,7 @@ export async function buscarEnInternet(texto: string, senal?: AbortSignal, ampli
   const [aqui, pueblos] = await Promise.all([
     AutocompleteSuggestion.fetchAutocompleteSuggestions({ ...base, locationRestriction: cajaBosconia(RADIO_SERVICIO_KM) }),
     ampliado
-      ? AutocompleteSuggestion.fetchAutocompleteSuggestions({ ...base, locationRestriction: cajaBosconia(RADIO_DESTINOS_KM), includedPrimaryTypes: ['(cities)'] })
+      ? AutocompleteSuggestion.fetchAutocompleteSuggestions({ ...base, locationRestriction: cajaBosconia(RADIO_VIAJES_CARRO_KM), includedPrimaryTypes: ['(cities)'] })
           .catch(() => ({ suggestions: [] as google.maps.places.AutocompleteSuggestion[] }))
       : Promise.resolve({ suggestions: [] as google.maps.places.AutocompleteSuggestion[] }),
   ]);
@@ -96,8 +96,8 @@ export async function buscarEnInternet(texto: string, senal?: AbortSignal, ampli
     .map((p) => ({ nombre: p.mainText?.text ?? p.text.text, detalle: limpiarDetalle(p.secondaryText?.text ?? ''), prediccion: p }));
   const vistos = new Set(locales.map((r) => r.prediccion.placeId));
   const cercanos = preds(pueblos.suggestions)
-    .filter((p) => !vistos.has(p.placeId) && (p.distanceMeters == null || (p.distanceMeters > radioPueblo && p.distanceMeters <= RADIO_DESTINOS_KM * 1000)))
-    .map((p) => ({ nombre: p.mainText?.text ?? p.text.text, detalle: 'Pueblo cercano', prediccion: p }));
+    .filter((p) => !vistos.has(p.placeId) && (p.distanceMeters == null || (p.distanceMeters > radioPueblo && p.distanceMeters <= RADIO_VIAJES_CARRO_KM * 1000)))
+    .map((p) => ({ nombre: p.mainText?.text ?? p.text.text, detalle: (p.distanceMeters ?? 0) > 55000 ? 'Viaje en carro' : 'Pueblo cercano', prediccion: p }));
   return [...locales, ...cercanos];
 }
 

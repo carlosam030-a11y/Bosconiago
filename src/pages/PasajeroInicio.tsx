@@ -7,10 +7,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Banknote, ChevronRight, Clock, Crosshair, Minus, Package, Plus, Search, X } from 'lucide-react';
 import {
-  cambiarOferta, cancelarViaje, guardarReciente, NOMBRE_PAGO, leerConfig, leerRecientes, listarLugares, NOMBRE_VEHICULO, pedirViaje, pesos, viajeActivoDe,
+  cambiarOferta, cancelarViaje, guardarReciente, NOMBRE_PAGO, SERVICIO, leerConfig, leerRecientes, listarLugares, NOMBRE_VEHICULO, pedirViaje, pesos, viajeActivoDe,
   type MetodoPago, type Punto, type TipoVehiculo, type Viaje,
 } from '../lib/datos';
-import { BOSCONIA, dentroDeBosconia, destinoPermitido, distanciaPorCalleKm, precioSugerido, textoDistancia, type LatLng } from '../lib/geo';
+import { alcanzaMoto, BOSCONIA, dentroDeBosconia, destinoPermitido, distanciaPorCalleKm, precioSugerido, textoDistancia, type LatLng } from '../lib/geo';
 import { useDatos, useSesion } from '../lib/sesion';
 import { IconoCategoria, IconoVehiculo } from '../componentes/Iconos';
 import { Aviso, Barra } from '../componentes/Comunes';
@@ -21,7 +21,7 @@ import ResultadosLugar from '../componentes/ResultadosLugar';
 const TIPOS: { tipo: TipoVehiculo; detalle: string }[] = [
   { tipo: 'moto', detalle: '1 pasajero · el más rápido' },
   { tipo: 'motocarro', detalle: 'Hasta 3 pasajeros o carga' },
-  { tipo: 'carro', detalle: 'Hasta 4 pasajeros · cómodo' },
+  { tipo: 'carro', detalle: 'Viajes fuera de Bosconia · hasta 4' },
 ];
 
 type Vista = 'inicio' | 'buscar' | 'fijar' | 'confirmar';
@@ -229,17 +229,24 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
 }) {
   const { usuario } = useSesion();
   const config = useDatos(leerConfig);
-  const [tipo, setTipo] = useState<TipoVehiculo>('moto');
+  // Qué servicios llegan a ese destino: moto/motocarro dentro de Bosconia y pueblos cercanos; carro solo viajes fuera.
+  const enElPueblo = dentroDeBosconia(destino);
+  const disponible = (t: TipoVehiculo) => (SERVICIO[t] === 'viaje' ? !enElPueblo : alcanzaMoto(destino));
+  const [tipo, setTipo] = useState<TipoVehiculo>(() => (alcanzaMoto(destino) ? 'moto' : 'carro'));
   const [oferta, setOferta] = useState<number | null>(null);
+  const [pasajeros, setPasajeros] = useState(1);
+  const [salida, setSalida] = useState('ahora');
+  const esViaje = SERVICIO[tipo] === 'viaje';
   const [nota, setNota] = useState('');
   const [pago, setPago] = useState<MetodoPago>('efectivo');
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const km = distanciaPorCalleKm(origen, destino);
   const tarifa = config?.tarifas[tipo];
-  const sugerido = tarifa ? precioSugerido(tarifa, km) : 0;
+  const sugerido = tarifa && !esViaje ? precioSugerido(tarifa, km) : 0;
   const precio = oferta ?? sugerido;
   useEffect(() => { setOferta(null); }, [tipo]);
+  useEffect(() => { if (!disponible(tipo)) setTipo(alcanzaMoto(destino) ? 'moto' : 'carro'); }, [destino.lat, destino.lng]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function pedir() {
     if (!usuario || !tarifa) return;
@@ -249,6 +256,7 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
       await pedirViaje(usuario, {
         tipo_vehiculo: tipo, origen, destino, distancia_km: Math.round(km * 10) / 10,
         precio_sugerido: sugerido, precio_ofrecido: precio, nota: nota.trim() || undefined, pago,
+        ...(esViaje ? { pasajeros, salida } : {}),
       });
       guardarReciente(usuario.id, destino);
       if (origen.nombre && origen.nombre !== 'Mi ubicación actual') guardarReciente(usuario.id, origen);
@@ -286,17 +294,21 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
           <div className="lista-vehiculos">
             {TIPOS.map(({ tipo: t, detalle }) => {
               const tf = config?.tarifas[t];
+              const ok = disponible(t);
               return (
-                <button key={t} className={`opcion-vehiculo ${tipo === t ? 'activo' : ''}`} onClick={() => setTipo(t)}>
+                <button key={t} className={`opcion-vehiculo ${tipo === t ? 'activo' : ''}`} disabled={!ok} onClick={() => setTipo(t)}>
                   <span className="opcion-icono"><IconoVehiculo tipo={t} tamano={34} /></span>
-                  <span className="opcion-texto"><strong>{NOMBRE_VEHICULO[t]}</strong><small>{detalle}</small></span>
-                  {tf && <span className="precio">{pesos(precioSugerido(tf, km))}</span>}
+                  <span className="opcion-texto">
+                    <strong>{NOMBRE_VEHICULO[t]}</strong>
+                    <small>{ok ? detalle : SERVICIO[t] === 'viaje' ? 'Solo viajes fuera de Bosconia' : 'No llega tan lejos'}</small>
+                  </span>
+                  {ok && (SERVICIO[t] === 'viaje' ? <span className="precio precio-convenir">A convenir</span> : tf && <span className="precio">{pesos(precioSugerido(tf, km))}</span>)}
                 </button>
               );
             })}
           </div>
 
-          {tarifa && (
+          {!esViaje && tarifa && (
             <section className="tarjeta oferta">
               <div className="oferta-cabeza"><span>Ofrezca su precio</span><small>Sugerido {pesos(sugerido)}</small></div>
               <div className="oferta-control">
@@ -305,6 +317,29 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
                 <button aria-label="Subir 500" onClick={() => setOferta(precio + 500)}><Plus size={22} /></button>
               </div>
               <div className="oferta-pie"><Banknote size={16} /> Los conductores aceptan o le proponen otro precio</div>
+            </section>
+          )}
+
+          {esViaje && (
+            <section className="tarjeta formulario">
+              <div className="oferta-cabeza"><span>Viaje en carro</span><small>{textoDistancia(km)} aprox.</small></div>
+              <p className="apagado" style={{ fontSize: '.9rem' }}>Los conductores de carro ven su solicitud y le envían cuánto cobran. Usted escoge el que más le convenga.</p>
+              <div className="campo"><span>¿Cuántos viajan?</span>
+                <div className="chips">
+                  {[1, 2, 3, 4].map((n) => <button key={n} className={pasajeros === n ? 'activo' : ''} onClick={() => setPasajeros(n)}>{n}</button>)}
+                </div>
+              </div>
+              <div className="campo"><span>¿Cuándo sale?</span>
+                <div className="chips">
+                  <button className={salida === 'ahora' ? 'activo' : ''} onClick={() => setSalida('ahora')}>Ahora</button>
+                  <button className={salida !== 'ahora' ? 'activo' : ''} onClick={() => setSalida(salida === 'ahora' ? '08:00' : salida)}>A una hora</button>
+                  {salida !== 'ahora' && <input type="time" className="hora" value={salida} onChange={(e) => setSalida(e.target.value || '08:00')} />}
+                </div>
+              </div>
+              <label className="campo"><span>Su precio <small>(opcional: déjelo vacío para que ellos propongan)</small></span>
+                <input inputMode="numeric" value={precio ? precio.toLocaleString('es-CO') : ''} placeholder="A convenir"
+                  onChange={(e) => setOferta(Number(e.target.value.replace(/\D/g, '')) || 0)} />
+              </label>
             </section>
           )}
 
@@ -323,7 +358,7 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
 
           {error && <Aviso tipo="error">{error}</Aviso>}
           <button className="boton boton-acento" disabled={!tarifa || enviando} onClick={() => void pedir()}>
-            {enviando ? 'Enviando…' : `Pedir ${NOMBRE_VEHICULO[tipo].toLowerCase()} · ${pesos(precio)}`}
+            {enviando ? 'Enviando…' : `Pedir ${NOMBRE_VEHICULO[tipo].toLowerCase()} · ${precio ? pesos(precio) : 'a convenir'}`}
           </button>
         </main>
       </div>
@@ -354,8 +389,9 @@ function Esperando({ viaje }: { viaje: Viaje }) {
           <section className="buscando">
             <div className="buscando-icono"><IconoVehiculo tipo={viaje.tipo_vehiculo} tamano={34} /></div>
             <h2>Buscando {NOMBRE_VEHICULO[viaje.tipo_vehiculo].toLowerCase()}…</h2>
+            {SERVICIO[viaje.tipo_vehiculo] === 'viaje' && <p className="apagado">{viaje.pasajeros ?? 1} {viaje.pasajeros === 1 || !viaje.pasajeros ? 'pasajero' : 'pasajeros'} · sale {!viaje.salida || viaje.salida === 'ahora' ? 'ahora' : 'a las ' + viaje.salida}</p>}
             <p className="apagado">Los conductores cercanos ven su oferta. Aquí le saldrán sus respuestas con foto, placa y perfil.</p>
-            <div className="buscando-precio">{pesos(viaje.precio_ofrecido)}</div>
+            <div className="buscando-precio">{viaje.precio_ofrecido ? pesos(viaje.precio_ofrecido) : 'A convenir'}</div>
             <small className="apagado">{textoDistancia(viaje.distancia_km)} aprox. · pago: {NOMBRE_PAGO[viaje.pago] ?? 'Efectivo'}</small>
           </section>
 
@@ -366,13 +402,13 @@ function Esperando({ viaje }: { viaje: Viaje }) {
               <span className="opcion-texto"><small>Destino</small><strong>{viaje.destino.nombre || 'Destino'}</strong></span></div>
           </section>
 
-          <div className="subtitulo">¿Nadie acepta? Suba su oferta</div>
-          <div className="chips chips-grandes">
+          {SERVICIO[viaje.tipo_vehiculo] === 'ciudad' && <div className="subtitulo">¿Nadie acepta? Suba su oferta</div>}
+          {SERVICIO[viaje.tipo_vehiculo] === 'ciudad' && <div className="chips chips-grandes">
             <button onClick={() => void subir(500)}>+ {pesos(500)}</button>
             <button onClick={() => void subir(1000)}>+ {pesos(1000)}</button>
             <button onClick={() => void subir(2000)}>+ {pesos(2000)}</button>
             {viaje.precio_ofrecido - 500 >= minima && <button onClick={() => void subir(-500)}>− {pesos(500)}</button>}
-          </div>
+          </div>}
           {error && <Aviso tipo="error">{error}</Aviso>}
 
           <button className="boton boton-rojo" onClick={() => void cancelarViaje(viaje.id, 'pasajero')}><X size={18} /> Cancelar viaje</button>

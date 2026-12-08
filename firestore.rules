@@ -5,9 +5,11 @@ service cloud.firestore {
     function conSesion() { return request.auth != null; }
     function esAdmin() { return conSesion() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
     function soloCambia(campos) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campos); }
-    function comision() {
-      return exists(/databases/$(database)/documents/config/general)
-        ? get(/databases/$(database)/documents/config/general).data.comision_fija : 1000;
+    // Comisión por carrera: moto/motocarro = comision_fija (300); carro, viajes fuera = comision_viaje (500).
+    function comisionPara(tipo) {
+      let ruta = /databases/$(database)/documents/config/general;
+      let c = exists(ruta) ? get(ruta).data : {};
+      return tipo == 'carro' ? c.get('comision_viaje', 500) : c.get('comision_fija', 300);
     }
 
     // Administradores: se crean a mano en la consola.
@@ -27,7 +29,7 @@ service cloud.firestore {
         || (conSesion() && request.auth.uid == uid
             && soloCambia(['en_linea', 'nombre', 'perfil', 'ubicacion'])
             && (request.resource.data.get('en_linea', false) != true
-                || (resource.data.estado_conductor == 'aprobado' && resource.data.saldo >= comision())));
+                || (resource.data.estado_conductor == 'aprobado' && resource.data.saldo >= comisionPara(resource.data.get('vehiculo', {}).get('tipo', 'moto')))));
       allow delete: if esAdmin();
     }
 

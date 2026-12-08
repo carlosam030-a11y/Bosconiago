@@ -72,13 +72,21 @@ export interface Tarifa {
 
 // Documento futuro: `config/general`
 export interface Config {
-  comision_fija: number; // pesos que se descuentan al conductor por cada carrera
+  comision_fija: number; // pesos por carrera de moto y motocarro dentro de Bosconia (Carlos 2026-12-08: 300)
+  comision_viaje?: number; // pesos por viaje en carro fuera de Bosconia (Carlos 2026-12-08: 500)
   tarifas: Record<TipoVehiculo, Tarifa>;
   // Cuenta donde los conductores consignan las recargas (Nequi de la esposa de Carlos).
   nequi?: { numero: string; titular: string; qr?: string };
   // Recarga automática con lectura del comprobante (Cloud Function revisarRecarga + Gemini).
   recarga_auto?: { activa: boolean; max_por_recarga: number; max_por_dia: number };
   modelo_ia?: string; // modelo de Gemini que lee los comprobantes (por defecto gemini-3.8-flash)
+}
+
+// Moto y motocarro: carreras dentro de Bosconia (y pueblos cercanos). Carro: viajes fuera de Bosconia.
+export const SERVICIO: Record<TipoVehiculo, 'ciudad' | 'viaje'> = { moto: 'ciudad', motocarro: 'ciudad', carro: 'viaje' };
+
+export function comisionDe(c: Config, tipo?: TipoVehiculo): number {
+  return tipo && SERVICIO[tipo] === 'viaje' ? (c.comision_viaje ?? 500) : c.comision_fija;
 }
 
 export const RECARGA_AUTO_INICIAL = { activa: true, max_por_recarga: 50000, max_por_dia: 100000 };
@@ -164,6 +172,8 @@ export interface Viaje {
   precio_sugerido: number;
   precio_ofrecido: number;
   nota?: string; // comentario para el conductor ("llevo una maleta", "voy con un niño")
+  pasajeros?: number;
+  salida?: string;
   pago: MetodoPago; // cómo le paga el pasajero al conductor (lo ve el conductor antes de aceptar)
   estado: EstadoViaje;
   creado: number;
@@ -217,7 +227,7 @@ interface Vivo {
   usuarios: Usuario[]; // solo administrador
   viajeActivo: Viaje | null;
 }
-const CONFIG_INICIAL: Config = { comision_fija: 1000, tarifas: TARIFAS_INICIALES, recarga_auto: RECARGA_AUTO_INICIAL };
+const CONFIG_INICIAL: Config = { comision_fija: 300, comision_viaje: 500, tarifas: TARIFAS_INICIALES, recarga_auto: RECARGA_AUTO_INICIAL };
 const vivo: Vivo = { user: undefined, usuario: undefined, esAdmin: false, config: CONFIG_INICIAL, lugares: [], usuarios: [], viajeActivo: null };
 const oyentes = new Set<() => void>();
 let quitarEscuchas: Unsubscribe[] = [];
@@ -405,7 +415,8 @@ export async function recargarSaldo(conductorId: string, valor: number, por: str
       if (!s.exists() || s.data().rol !== 'conductor') throw new Error('Conductor no encontrado.');
       const saldo = (Number(s.data().saldo) || 0) + valor;
       if (saldo < 0) throw new Error('El saldo no puede quedar negativo.');
-      t.update(ref, { saldo, ...(saldo < vivo.config.comision_fija ? { en_linea: false } : {}) });
+      const tipo = s.data().vehiculo?.tipo as TipoVehiculo | undefined;
+      t.update(ref, { saldo, ...(saldo < comisionDe(vivo.config, tipo) ? { en_linea: false } : {}) });
       t.set(doc(collection(db, 'movimientos_saldo')), limpiar({
         conductor_id: conductorId, tipo: valor > 0 ? 'recarga' : 'ajuste', valor, saldo_despues: saldo, fecha: Date.now(), por, nota,
       }));
@@ -415,6 +426,7 @@ export async function recargarSaldo(conductorId: string, valor: number, por: str
 
 export async function guardarConfig(c: Config) {
   if (!Number.isFinite(c.comision_fija) || c.comision_fija < 0) throw new Error('Escriba una comisión válida.');
+  if (!Number.isFinite(c.comision_viaje ?? 0) || (c.comision_viaje ?? 0) < 0) throw new Error('Escriba una comisión de viajes válida.');
   for (const [tipo, t] of Object.entries(c.tarifas) as [TipoVehiculo, Tarifa][]) {
     if ([t.base, t.por_km, t.minima].some((v) => !Number.isFinite(v) || v < 0)) throw new Error(`Revise la tarifa de ${NOMBRE_VEHICULO[tipo]}.`);
   }
@@ -427,7 +439,7 @@ export async function cambiarEnLinea(id: string, enLinea: boolean) {
   const u = vivo.usuario;
   if (enLinea) {
     if (u?.estado_conductor !== 'aprobado') throw new Error('Su cuenta aún no está aprobada.');
-    if ((u.saldo ?? 0) < vivo.config.comision_fija) throw new Error('No tiene saldo suficiente. Recargue con el administrador.');
+    if ((u.saldo ?? 0) < comisionDe(vivo.config, u.vehiculo?.tipo)) throw new Error('No tiene saldo suficiente. Recargue para conectarse.');
   }
   try { await updateDoc(doc(db, 'usuarios', id), { en_linea: enLinea }); } catch (e) { throw mensajeError(e); }
 }
@@ -442,15 +454,18 @@ export interface DatosViaje {
   destino: Punto;
   distancia_km: number;
   precio_sugerido: number;
-  precio_ofrecido: number;
+  precio_ofrecido: number; // 0 = carro "a convenir": los conductores proponen el precio
   nota?: string;
   pago: MetodoPago;
+  pasajeros?: number; // viajes en carro
+  salida?: string; // viajes en carro: "ahora" o la hora en que quiere salir (HH:MM)
 }
 
 export async function pedirViaje(pasajero: Usuario, d: DatosViaje): Promise<void> {
   if (vivo.viajeActivo) throw new Error('Ya tiene un viaje en curso.');
   const minima = vivo.config.tarifas[d.tipo_vehiculo].minima;
-  if (d.precio_ofrecido < minima) throw new Error(`El precio mínimo para ${NOMBRE_VEHICULO[d.tipo_vehiculo].toLowerCase()} es ${pesos(minima)}.`);
+  // En carro (viajes fuera) no hay precio estándar: el pasajero puede dejarlo en 0 y los conductores le dicen cuánto cobran.
+  if (SERVICIO[d.tipo_vehiculo] === 'ciudad' && d.precio_ofrecido < minima) throw new Error(`El precio mínimo para ${NOMBRE_VEHICULO[d.tipo_vehiculo].toLowerCase()} es ${pesos(minima)}.`);
   try {
     await addDoc(collection(db, 'viajes'), limpiar({
       pasajero_id: pasajero.id, pasajero_nombre: pasajero.nombre, pasajero_telefono: pasajero.telefono,
@@ -467,7 +482,7 @@ export async function viajeActivoDe(_pasajeroId: string): Promise<Viaje | null> 
 export async function cambiarOferta(viajeId: string, precio: number) {
   const v = vivo.viajeActivo;
   if (!v || v.id !== viajeId || v.estado !== 'buscando') throw new Error('Este viaje ya no se puede cambiar.');
-  const minima = vivo.config.tarifas[v.tipo_vehiculo].minima;
+  const minima = SERVICIO[v.tipo_vehiculo] === 'viaje' ? 0 : vivo.config.tarifas[v.tipo_vehiculo].minima;
   if (precio < minima) throw new Error(`El precio mínimo es ${pesos(minima)}.`);
   try { await updateDoc(doc(db, 'viajes', viajeId), { precio_ofrecido: precio }); } catch (e) { throw mensajeError(e); }
 }

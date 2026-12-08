@@ -237,11 +237,17 @@ function Ajustes() {
   return (
     <>
       <section className="tarjeta formulario">
-        <label className="campo"><span>Comisión fija por carrera (pesos)</span>
-          <input inputMode="numeric" value={c.comision_fija.toLocaleString('es-CO')}
-            onChange={(e) => { setBorrador({ ...c, comision_fija: numero(e.target.value) }); setMensaje(null); }} />
-        </label>
-        <p className="apagado">Se descuenta del saldo del conductor en cada carrera terminada. Un conductor con saldo menor a la comisión no puede conectarse.</p>
+        <div className="fila-2">
+          <label className="campo"><span>Comisión moto y motocarro (Bosconia)</span>
+            <input inputMode="numeric" value={c.comision_fija.toLocaleString('es-CO')}
+              onChange={(e) => { setBorrador({ ...c, comision_fija: numero(e.target.value) }); setMensaje(null); }} />
+          </label>
+          <label className="campo"><span>Comisión carro (viajes fuera)</span>
+            <input inputMode="numeric" value={(c.comision_viaje ?? 500).toLocaleString('es-CO')}
+              onChange={(e) => { setBorrador({ ...c, comision_viaje: numero(e.target.value) }); setMensaje(null); }} />
+          </label>
+        </div>
+        <p className="apagado">Se descuenta del saldo del conductor en cada carrera. Un conductor con saldo menor a su comisión no puede conectarse.</p>
       </section>
 
       <div className="subtitulo">Cuenta para recargas (Nequi)</div>
@@ -274,8 +280,8 @@ function Ajustes() {
       </section>
 
       <div className="subtitulo">Tarifas para el precio sugerido</div>
-      <p className="apagado nota-tarifas">El pasajero ve un precio sugerido = arranque + valor por km. Puede ofrecer más o menos, pero nunca menos de la mínima.</p>
-      {(Object.keys(NOMBRE_VEHICULO) as TipoVehiculo[]).map((tipo) => (
+      <p className="apagado nota-tarifas">Moto y motocarro: el pasajero ve un precio sugerido = arranque + valor por km y puede ofrecer más, nunca menos de la mínima. En carro (viajes fuera) no hay tarifa: los conductores proponen el precio.</p>
+      {(Object.keys(NOMBRE_VEHICULO) as TipoVehiculo[]).filter((t) => t !== 'carro').map((tipo) => (
         <section key={tipo} className="tarjeta formulario">
           <div className="tarifa-cabeza"><span className="opcion-icono"><IconoVehiculo tipo={tipo} tamano={26} /></span><strong>{NOMBRE_VEHICULO[tipo]}</strong></div>
           <div className="fila-3">
