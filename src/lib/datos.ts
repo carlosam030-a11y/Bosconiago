@@ -1,7 +1,4 @@
-// Capa de datos de BosconiaGo.
-// HOY: todo se guarda en el mismo teléfono/navegador (localStorage), para armar y probar las pantallas sin Firebase.
-// DESPUÉS: cuando Carlos cree su cuenta de Firebase, SOLO se reemplaza este archivo por Firestore + Firebase Auth.
-// Las pantallas no cambian: siempre usan estas funciones. Los nombres de los campos ya son los de las futuras colecciones.
+// Capa de datos de BosconiaGo: tipos y funciones que usan las pantallas. Guardado en Firebase (proyecto bosconiago).
 
 export type Rol = 'pasajero' | 'conductor' | 'admin';
 export type TipoVehiculo = 'moto' | 'motocarro' | 'carro';
@@ -126,109 +123,140 @@ export interface Viaje {
   cancelado_por?: 'pasajero' | 'conductor' | 'admin';
 }
 
-interface Base {
-  usuarios: Usuario[];
-  claves: Record<string, string>; // id de usuario -> huella del PIN (Firebase Auth lo reemplaza)
-  movimientos: MovimientoSaldo[];
+// =====================================================================================================
+// Implementación con Firebase (proyecto "bosconiago"): Authentication (correo/contraseña) + Firestore.
+// Ingreso con celular + clave de 4 números: por dentro el correo es <celular>@bosconiago.app y la
+// contraseña "bgo-<clave>" (Firebase exige mínimo 6 caracteres).
+//
+// Colecciones:
+//   usuarios/{uid}          perfil público (nombre, teléfono, rol, vehículo, estado, saldo, en_linea, perfil.descripcion,
+//                           perfil.fotos.perfil y .vehiculo). Lo pueden leer los usuarios con sesión.
+//   usuarios_privado/{uid}  cédula, dirección, fotos de documentos y vencimientos. Solo el dueño y el administrador.
+//   admins/{uid}            existe = es administrador (se crea a mano en la consola).
+//   movimientos_saldo, config/general, lugares, viajes.
+// =====================================================================================================
+import { initializeApp } from 'firebase/app';
+import {
+  createUserWithEmailAndPassword, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User,
+} from 'firebase/auth';
+import {
+  addDoc, collection, deleteDoc, doc, getDoc, getDocs, initializeFirestore, onSnapshot, persistentLocalCache,
+  persistentMultipleTabManager, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, type Unsubscribe,
+} from 'firebase/firestore';
+
+const app = initializeApp({
+  apiKey: 'AIzaSyCQ6av_YtC6QAyn7j1a3Tg1gZzWmwezJSY',
+  authDomain: 'bosconiago.firebaseapp.com',
+  projectId: 'bosconiago',
+  storageBucket: 'bosconiago.firebasestorage.app',
+  messagingSenderId: '107425910580',
+  appId: '1:107425910580:web:ceed8004bb19a8153d9f61',
+});
+const auth = getAuth(app);
+// Caché en el teléfono: la app abre rápido y aguanta ratos sin señal.
+const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+
+const correo = (tel: string) => `${limpiarTelefono(tel)}@bosconiago.app`;
+const clave = (pin: string) => `bgo-${pin}`;
+
+// ---------- Datos en vivo (se actualizan solos) ----------
+
+interface Vivo {
+  user: User | null | undefined; // undefined = todavía no se sabe
+  usuario: Usuario | null | undefined;
+  esAdmin: boolean;
   config: Config;
-  viajes: Viaje[];
   lugares: Lugar[];
+  usuarios: Usuario[]; // solo administrador
+  viajeActivo: Viaje | null;
 }
-
-const LLAVE = 'bosconiago:datos';
-const LLAVE_SESION = 'bosconiago:sesion';
-
-// Administrador de prueba (Carlos). Con Firebase se cambia por su cuenta real.
-export const ADMIN_PRUEBA = { telefono: '3000000000', pin: '1234' };
-
-function leerLocal(llave: string): string | null {
-  try { return localStorage.getItem(llave); } catch { return null; }
-}
-function escribirLocal(llave: string, valor: string | null) {
-  try {
-    if (valor === null) localStorage.removeItem(llave);
-    else localStorage.setItem(llave, valor);
-  } catch { /* sin almacenamiento: se trabaja en memoria */ }
-}
-
-let memoria: Base | null = null;
+const CONFIG_INICIAL: Config = { comision_fija: 1000, tarifas: TARIFAS_INICIALES };
+const vivo: Vivo = { user: undefined, usuario: undefined, esAdmin: false, config: CONFIG_INICIAL, lugares: [], usuarios: [], viajeActivo: null };
 const oyentes = new Set<() => void>();
+let quitarEscuchas: Unsubscribe[] = [];
+let listo: Promise<void>;
+let marcarListo: () => void = () => undefined;
+const nuevoListo = () => { listo = new Promise((ok) => { marcarListo = ok; }); };
+nuevoListo();
 
-async function huella(texto: string): Promise<string> {
-  try {
-    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('bosconiago|' + texto));
-    return Array.from(new Uint8Array(bytes)).map((b) => b.toString(16).padStart(2, '0')).join('');
-  } catch {
-    return 'x' + texto; // navegadores muy viejos sin crypto.subtle (solo pruebas)
-  }
-}
+function avisar() { oyentes.forEach((f) => f()); }
 
-function nuevoId(): string {
-  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-}
-
-async function base(): Promise<Base> {
-  if (memoria) return memoria;
-  const crudo = leerLocal(LLAVE);
-  if (crudo) {
-    try { memoria = JSON.parse(crudo) as Base; } catch { memoria = null; }
-  }
-  if (!memoria) {
-    const admin: Usuario = { id: 'admin', nombre: 'Carlos', telefono: ADMIN_PRUEBA.telefono, rol: 'admin', creado: Date.now() };
-    memoria = {
-      usuarios: [admin],
-      claves: { admin: await huella(ADMIN_PRUEBA.pin) },
-      movimientos: [],
-      config: { comision_fija: 1000, tarifas: TARIFAS_INICIALES },
-      viajes: [],
-      lugares: [],
-    };
-    guardar();
-  }
-  // Datos guardados con una versión anterior de la app: se completan sin perder nada.
-  memoria.viajes ??= [];
-  memoria.lugares ??= [];
-  memoria.config.tarifas = { ...TARIFAS_INICIALES, ...(memoria.config.tarifas ?? {}) };
-  return memoria;
-}
-
-function guardar() {
-  if (memoria) escribirLocal(LLAVE, JSON.stringify(memoria));
-  oyentes.forEach((f) => f());
-}
-
-// Para que las pantallas se actualicen solas cuando cambian los datos (con Firebase será onSnapshot).
 export function escuchar(f: () => void): () => void {
   oyentes.add(f);
-  const otraPestana = (e: StorageEvent) => { if (e.key === LLAVE) { memoria = null; f(); } };
-  window.addEventListener('storage', otraPestana);
-  return () => { oyentes.delete(f); window.removeEventListener('storage', otraPestana); };
+  return () => { oyentes.delete(f); };
+}
+
+function conId<T>(d: { id: string; data: () => unknown }): T {
+  return { ...(d.data() as object), id: d.id } as T;
+}
+
+onAuthStateChanged(auth, async (user) => {
+  quitarEscuchas.forEach((q) => q());
+  quitarEscuchas = [];
+  vivo.user = user;
+  vivo.usuario = user ? undefined : null;
+  vivo.esAdmin = false;
+  vivo.usuarios = [];
+  vivo.viajeActivo = null;
+  if (!user) { marcarListo(); avisar(); return; }
+  nuevoListo();
+  try { vivo.esAdmin = (await getDoc(doc(db, 'admins', user.uid))).exists(); } catch { vivo.esAdmin = false; }
+
+  quitarEscuchas.push(onSnapshot(doc(db, 'usuarios', user.uid), (s) => {
+    vivo.usuario = s.exists() ? conId<Usuario>(s) : null;
+    if (vivo.usuario && vivo.esAdmin) vivo.usuario.rol = 'admin';
+    marcarListo();
+    avisar();
+  }, () => { vivo.usuario = null; marcarListo(); avisar(); }));
+  quitarEscuchas.push(onSnapshot(doc(db, 'config', 'general'), (s) => {
+    const c = (s.data() ?? {}) as Partial<Config>;
+    vivo.config = { ...CONFIG_INICIAL, ...c, tarifas: { ...TARIFAS_INICIALES, ...(c.tarifas ?? {}) } };
+    avisar();
+  }, () => undefined));
+  quitarEscuchas.push(onSnapshot(collection(db, 'lugares'), (s) => {
+    vivo.lugares = s.docs.map((d) => conId<Lugar>(d));
+    avisar();
+  }, () => undefined));
+  quitarEscuchas.push(onSnapshot(query(collection(db, 'viajes'), where('pasajero_id', '==', user.uid), where('estado', 'in', ESTADOS_ACTIVOS)), (s) => {
+    vivo.viajeActivo = s.docs.length ? conId<Viaje>(s.docs[0]) : null;
+    avisar();
+  }, () => undefined));
+  if (vivo.esAdmin) {
+    quitarEscuchas.push(onSnapshot(collection(db, 'usuarios'), (s) => {
+      vivo.usuarios = s.docs.map((d) => conId<Usuario>(d));
+      avisar();
+    }, () => undefined));
+  }
+});
+
+// ---------- Sesión ----------
+
+function mensajeError(e: unknown): Error {
+  const codigo = (e as { code?: string }).code ?? '';
+  if (['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email'].includes(codigo)) return new Error('Número o clave incorrectos.');
+  if (codigo === 'auth/email-already-in-use') return new Error('Ese celular ya está registrado. Inicie sesión.');
+  if (codigo === 'auth/too-many-requests') return new Error('Demasiados intentos. Espere unos minutos e intente de nuevo.');
+  if (codigo === 'auth/network-request-failed' || codigo === 'unavailable') return new Error('Sin conexión. Revise la señal e intente de nuevo.');
+  if (codigo === 'permission-denied') return new Error('No tiene permiso para hacer esto.');
+  return e instanceof Error ? e : new Error('Ocurrió un error. Intente de nuevo.');
+}
+
+export async function ingresar(telefono: string, pin: string): Promise<void> {
+  if (limpiarTelefono(telefono).length !== 10) throw new Error('El celular debe tener 10 números.');
+  try { await signInWithEmailAndPassword(auth, correo(telefono), clave(pin)); } catch (e) { throw mensajeError(e); }
+}
+
+export function salir() {
+  void signOut(auth);
+}
+
+export async function usuarioActual(): Promise<Usuario | null> {
+  await listo;
+  return vivo.usuario ?? null;
 }
 
 export function limpiarTelefono(t: string): string {
   return t.replace(/\D/g, '').slice(-10);
-}
-
-// ---------- Sesión ----------
-
-export async function ingresar(telefono: string, pin: string): Promise<Usuario> {
-  const b = await base();
-  const tel = limpiarTelefono(telefono);
-  const u = b.usuarios.find((x) => x.telefono === tel);
-  if (!u || b.claves[u.id] !== (await huella(pin))) throw new Error('Número o clave incorrectos.');
-  escribirLocal(LLAVE_SESION, u.id);
-  return u;
-}
-
-export function salir() {
-  escribirLocal(LLAVE_SESION, null);
-}
-
-export async function usuarioActual(): Promise<Usuario | null> {
-  const id = leerLocal(LLAVE_SESION);
-  if (!id) return null;
-  const b = await base();
-  return b.usuarios.find((x) => x.id === id) ?? null;
 }
 
 export interface DatosRegistro {
@@ -240,14 +268,13 @@ export interface DatosRegistro {
   perfil?: PerfilConductor;
 }
 
-export async function registrar(d: DatosRegistro): Promise<Usuario> {
-  const b = await base();
+export async function registrar(d: DatosRegistro): Promise<void> {
   const tel = limpiarTelefono(d.telefono);
   if (tel.length !== 10) throw new Error('El celular debe tener 10 números.');
   if (!/^\d{4}$/.test(d.pin)) throw new Error('La clave debe ser de 4 números.');
   if (d.nombre.trim().length < 3) throw new Error('Escriba su nombre completo.');
-  if (b.usuarios.some((x) => x.telefono === tel)) throw new Error('Ese celular ya está registrado. Inicie sesión.');
-  const u: Usuario = { id: nuevoId(), nombre: d.nombre.trim(), telefono: tel, rol: d.rol, creado: Date.now() };
+  const u: Omit<Usuario, 'id'> = { nombre: d.nombre.trim(), telefono: tel, rol: d.rol, creado: Date.now() };
+  let privado: Record<string, unknown> | null = null;
   if (d.rol === 'conductor') {
     if (!d.vehiculo || d.vehiculo.placa.trim().length < 5) throw new Error('Escriba la placa del vehículo.');
     const p = d.perfil;
@@ -256,66 +283,87 @@ export async function registrar(d: DatosRegistro): Promise<Usuario> {
     const faltan = (['perfil', 'cedula', 'vehiculo', 'placa'] as const).filter((k) => !p.fotos[k]);
     if (faltan.length) throw new Error('Faltan fotos: ' + faltan.map((k) => NOMBRE_FOTO[k]).join(', ') + '.');
     u.vehiculo = {
-      ...d.vehiculo, placa: d.vehiculo.placa.trim().toUpperCase(), marca: d.vehiculo.marca.trim(),
-      modelo: d.vehiculo.modelo?.trim(), color: d.vehiculo.color.trim(),
+      tipo: d.vehiculo.tipo, placa: d.vehiculo.placa.trim().toUpperCase(), marca: d.vehiculo.marca.trim(),
+      modelo: d.vehiculo.modelo?.trim() ?? '', color: d.vehiculo.color.trim(),
     };
-    u.perfil = { ...p, cedula: p.cedula.replace(/\D/g, ''), direccion: p.direccion.trim(), descripcion: p.descripcion.trim() };
+    // Lo público (lo ve el pasajero) va en usuarios; los documentos en usuarios_privado.
+    u.perfil = { cedula: '', direccion: '', descripcion: p.descripcion.trim(), fotos: { perfil: p.fotos.perfil, vehiculo: p.fotos.vehiculo, cedula: '', placa: '' } };
     u.estado_conductor = 'pendiente';
     u.saldo = 0;
     u.en_linea = false;
+    privado = {
+      cedula: p.cedula.replace(/\D/g, ''), direccion: p.direccion.trim(), vencimientos: p.vencimientos ?? {},
+      fotos: Object.fromEntries((['cedula', 'cedula_reverso', 'placa', 'licencia', 'soat', 'tecnomecanica'] as const).filter((k) => p.fotos[k]).map((k) => [k, p.fotos[k]])),
+    };
   }
-  b.usuarios.push(u);
-  b.claves[u.id] = await huella(d.pin);
-  escribirLocal(LLAVE_SESION, u.id);
-  guardar();
-  return u;
+  try {
+    const { user } = await createUserWithEmailAndPassword(auth, correo(tel), clave(d.pin));
+    if (privado) await setDoc(doc(db, 'usuarios_privado', user.uid), privado);
+    await setDoc(doc(db, 'usuarios', user.uid), limpiar(u));
+  } catch (e) { throw mensajeError(e); }
+}
+
+// Firestore no acepta campos "undefined".
+function limpiar<T extends object>(o: T): T {
+  return JSON.parse(JSON.stringify(o)) as T;
+}
+
+// Documentos del conductor (solo administrador o el mismo conductor): se juntan con su perfil público.
+export async function conDocumentos(u: Usuario): Promise<Usuario> {
+  const s = await getDoc(doc(db, 'usuarios_privado', u.id));
+  if (!s.exists()) return u;
+  const p = s.data() as { cedula: string; direccion: string; vencimientos?: PerfilConductor['vencimientos']; fotos?: Partial<FotosConductor> };
+  return {
+    ...u,
+    perfil: {
+      descripcion: u.perfil?.descripcion ?? '', cedula: p.cedula, direccion: p.direccion, vencimientos: p.vencimientos,
+      fotos: { ...(u.perfil?.fotos ?? {}), ...(p.fotos ?? {}) } as FotosConductor,
+    },
+  };
 }
 
 // ---------- Consultas ----------
 
 export async function listarUsuarios(): Promise<Usuario[]> {
-  const b = await base();
-  return [...b.usuarios].sort((a, c) => c.creado - a.creado);
+  await listo;
+  return [...vivo.usuarios].sort((a, c) => c.creado - a.creado);
 }
 
 export async function leerConfig(): Promise<Config> {
-  const c = (await base()).config;
-  return { ...c, tarifas: { ...c.tarifas } };
+  return { ...vivo.config, tarifas: { ...vivo.config.tarifas } };
 }
 
 export async function movimientosDe(conductorId: string): Promise<MovimientoSaldo[]> {
-  const b = await base();
-  return b.movimientos.filter((m) => m.conductor_id === conductorId).sort((a, c) => c.fecha - a.fecha);
+  if (!conductorId) return [];
+  try {
+    const s = await getDocs(query(collection(db, 'movimientos_saldo'), where('conductor_id', '==', conductorId)));
+    return s.docs.map((d) => conId<MovimientoSaldo>(d)).sort((a, c) => c.fecha - a.fecha);
+  } catch { return []; }
 }
 
 // ---------- Acciones del administrador ----------
 
-async function cambiarUsuario(id: string, cambio: Partial<Usuario>) {
-  const b = await base();
-  const u = b.usuarios.find((x) => x.id === id);
-  if (!u) throw new Error('Usuario no encontrado.');
-  Object.assign(u, cambio);
-  guardar();
-}
-
 export async function cambiarEstadoConductor(id: string, estado: EstadoConductor, motivo?: string) {
-  await cambiarUsuario(id, { estado_conductor: estado, motivo_estado: motivo, ...(estado !== 'aprobado' ? { en_linea: false } : {}) });
+  try {
+    await updateDoc(doc(db, 'usuarios', id), limpiar({ estado_conductor: estado, motivo_estado: motivo ?? '', ...(estado !== 'aprobado' ? { en_linea: false } : {}) }));
+  } catch (e) { throw mensajeError(e); }
 }
 
 export async function recargarSaldo(conductorId: string, valor: number, por: string, nota?: string) {
   if (!Number.isFinite(valor) || valor === 0) throw new Error('Escriba un valor válido.');
-  const b = await base();
-  const u = b.usuarios.find((x) => x.id === conductorId);
-  if (!u || u.rol !== 'conductor') throw new Error('Conductor no encontrado.');
-  const saldo = (u.saldo ?? 0) + valor;
-  if (saldo < 0) throw new Error('El saldo no puede quedar negativo.');
-  u.saldo = saldo;
-  if (saldo < b.config.comision_fija) u.en_linea = false;
-  b.movimientos.push({
-    id: nuevoId(), conductor_id: conductorId, tipo: valor > 0 ? 'recarga' : 'ajuste', valor,
-    saldo_despues: saldo, fecha: Date.now(), por, nota,
-  });
-  guardar();
+  try {
+    await runTransaction(db, async (t) => {
+      const ref = doc(db, 'usuarios', conductorId);
+      const s = await t.get(ref);
+      if (!s.exists() || s.data().rol !== 'conductor') throw new Error('Conductor no encontrado.');
+      const saldo = (Number(s.data().saldo) || 0) + valor;
+      if (saldo < 0) throw new Error('El saldo no puede quedar negativo.');
+      t.update(ref, { saldo, ...(saldo < vivo.config.comision_fija ? { en_linea: false } : {}) });
+      t.set(doc(collection(db, 'movimientos_saldo')), limpiar({
+        conductor_id: conductorId, tipo: valor > 0 ? 'recarga' : 'ajuste', valor, saldo_despues: saldo, fecha: Date.now(), por, nota,
+      }));
+    });
+  } catch (e) { throw mensajeError(e); }
 }
 
 export async function guardarConfig(c: Config) {
@@ -323,25 +371,18 @@ export async function guardarConfig(c: Config) {
   for (const [tipo, t] of Object.entries(c.tarifas) as [TipoVehiculo, Tarifa][]) {
     if ([t.base, t.por_km, t.minima].some((v) => !Number.isFinite(v) || v < 0)) throw new Error(`Revise la tarifa de ${NOMBRE_VEHICULO[tipo]}.`);
   }
-  const b = await base();
-  b.config = { ...c };
-  // Quien ya no alcanza a pagar una carrera queda desconectado.
-  b.usuarios.forEach((u) => { if (u.rol === 'conductor' && (u.saldo ?? 0) < c.comision_fija) u.en_linea = false; });
-  guardar();
+  try { await setDoc(doc(db, 'config', 'general'), { ...c, actualizado: serverTimestamp() }); } catch (e) { throw mensajeError(e); }
 }
 
 // ---------- Acciones del conductor ----------
 
 export async function cambiarEnLinea(id: string, enLinea: boolean) {
-  const b = await base();
-  const u = b.usuarios.find((x) => x.id === id);
-  if (!u) throw new Error('Usuario no encontrado.');
+  const u = vivo.usuario;
   if (enLinea) {
-    if (u.estado_conductor !== 'aprobado') throw new Error('Su cuenta aún no está aprobada.');
-    if ((u.saldo ?? 0) < b.config.comision_fija) throw new Error('No tiene saldo suficiente. Recargue con el administrador.');
+    if (u?.estado_conductor !== 'aprobado') throw new Error('Su cuenta aún no está aprobada.');
+    if ((u.saldo ?? 0) < vivo.config.comision_fija) throw new Error('No tiene saldo suficiente. Recargue con el administrador.');
   }
-  u.en_linea = enLinea;
-  guardar();
+  try { await updateDoc(doc(db, 'usuarios', id), { en_linea: enLinea }); } catch (e) { throw mensajeError(e); }
 }
 
 // ---------- Viajes ----------
@@ -358,76 +399,62 @@ export interface DatosViaje {
   nota?: string;
 }
 
-export async function pedirViaje(pasajero: Usuario, d: DatosViaje): Promise<Viaje> {
-  const b = await base();
-  if (b.viajes.some((v) => v.pasajero_id === pasajero.id && ESTADOS_ACTIVOS.includes(v.estado))) {
-    throw new Error('Ya tiene un viaje en curso.');
-  }
-  const minima = b.config.tarifas[d.tipo_vehiculo].minima;
+export async function pedirViaje(pasajero: Usuario, d: DatosViaje): Promise<void> {
+  if (vivo.viajeActivo) throw new Error('Ya tiene un viaje en curso.');
+  const minima = vivo.config.tarifas[d.tipo_vehiculo].minima;
   if (d.precio_ofrecido < minima) throw new Error(`El precio mínimo para ${NOMBRE_VEHICULO[d.tipo_vehiculo].toLowerCase()} es ${pesos(minima)}.`);
-  const v: Viaje = {
-    id: nuevoId(), pasajero_id: pasajero.id, pasajero_nombre: pasajero.nombre, pasajero_telefono: pasajero.telefono,
-    ...d, pago: 'efectivo', estado: 'buscando', creado: Date.now(),
-  };
-  b.viajes.push(v);
-  guardar();
-  return v;
+  try {
+    await addDoc(collection(db, 'viajes'), limpiar({
+      pasajero_id: pasajero.id, pasajero_nombre: pasajero.nombre, pasajero_telefono: pasajero.telefono,
+      ...d, pago: 'efectivo', estado: 'buscando', creado: Date.now(),
+    }));
+  } catch (e) { throw mensajeError(e); }
 }
 
-export async function viajeActivoDe(pasajeroId: string): Promise<Viaje | null> {
-  const b = await base();
-  return b.viajes.find((v) => v.pasajero_id === pasajeroId && ESTADOS_ACTIVOS.includes(v.estado)) ?? null;
+export async function viajeActivoDe(_pasajeroId: string): Promise<Viaje | null> {
+  await listo;
+  return vivo.viajeActivo;
 }
 
 export async function cambiarOferta(viajeId: string, precio: number) {
-  const b = await base();
-  const v = b.viajes.find((x) => x.id === viajeId);
-  if (!v || v.estado !== 'buscando') throw new Error('Este viaje ya no se puede cambiar.');
-  const minima = b.config.tarifas[v.tipo_vehiculo].minima;
+  const v = vivo.viajeActivo;
+  if (!v || v.id !== viajeId || v.estado !== 'buscando') throw new Error('Este viaje ya no se puede cambiar.');
+  const minima = vivo.config.tarifas[v.tipo_vehiculo].minima;
   if (precio < minima) throw new Error(`El precio mínimo es ${pesos(minima)}.`);
-  v.precio_ofrecido = precio;
-  guardar();
+  try { await updateDoc(doc(db, 'viajes', viajeId), { precio_ofrecido: precio }); } catch (e) { throw mensajeError(e); }
 }
 
 export async function cancelarViaje(viajeId: string, por: 'pasajero' | 'conductor' | 'admin') {
-  const b = await base();
-  const v = b.viajes.find((x) => x.id === viajeId);
-  if (!v || !ESTADOS_ACTIVOS.includes(v.estado)) return;
-  v.estado = 'cancelado';
-  v.cancelado_por = por;
-  guardar();
+  try { await updateDoc(doc(db, 'viajes', viajeId), { estado: 'cancelado', cancelado_por: por }); } catch (e) { throw mensajeError(e); }
 }
 
 // ---------- Lugares de Bosconia ----------
 
 export async function listarLugares(): Promise<Lugar[]> {
-  const b = await base();
-  return [...b.lugares].sort((a, c) => a.nombre.localeCompare(c.nombre, 'es'));
+  return [...vivo.lugares].sort((a, c) => a.nombre.localeCompare(c.nombre, 'es'));
 }
 
 export async function guardarLugar(l: Omit<Lugar, 'id' | 'creado'> & { id?: string }): Promise<void> {
   if (l.nombre.trim().length < 3) throw new Error('Escriba el nombre del lugar.');
-  const b = await base();
-  const existente = l.id ? b.lugares.find((x) => x.id === l.id) : undefined;
-  if (existente) Object.assign(existente, { ...l, nombre: l.nombre.trim() });
-  else b.lugares.push({ ...l, nombre: l.nombre.trim(), id: nuevoId(), creado: Date.now() });
-  guardar();
+  const { id, ...datos } = l;
+  try {
+    if (id) await updateDoc(doc(db, 'lugares', id), limpiar({ ...datos, nombre: l.nombre.trim() }));
+    else await addDoc(collection(db, 'lugares'), limpiar({ ...datos, nombre: l.nombre.trim(), creado: Date.now() }));
+  } catch (e) { throw mensajeError(e); }
 }
 
 export async function borrarLugar(id: string): Promise<void> {
-  const b = await base();
-  b.lugares = b.lugares.filter((x) => x.id !== id);
-  guardar();
+  try { await deleteDoc(doc(db, 'lugares', id)); } catch (e) { throw mensajeError(e); }
 }
 
 // Últimos destinos de cada pasajero (solo en su teléfono).
 export function leerRecientes(usuarioId: string): Punto[] {
-  try { return JSON.parse(leerLocal('bosconiago:recientes:' + usuarioId) ?? '[]') as Punto[]; } catch { return []; }
+  try { return JSON.parse(localStorage.getItem('bosconiago:recientes:' + usuarioId) ?? '[]') as Punto[]; } catch { return []; }
 }
 export function guardarReciente(usuarioId: string, p: Punto) {
   if (!p.nombre) return;
   const lista = [p, ...leerRecientes(usuarioId).filter((x) => x.nombre !== p.nombre)].slice(0, 5);
-  escribirLocal('bosconiago:recientes:' + usuarioId, JSON.stringify(lista));
+  try { localStorage.setItem('bosconiago:recientes:' + usuarioId, JSON.stringify(lista)); } catch { /* sin espacio */ }
 }
 
 // ---------- Utilidades ----------
@@ -443,3 +470,5 @@ export function pesos(v: number): string {
 }
 
 export const NOMBRE_VEHICULO: Record<TipoVehiculo, string> = { moto: 'Moto', motocarro: 'Motocarro', carro: 'Carro' };
+
+

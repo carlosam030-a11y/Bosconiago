@@ -22,14 +22,18 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
 - Dirección: https://bosconiago.web.app. Se publica sola con cada cambio en main (`.github/workflows/publicar.yml`, secreto
   FIREBASE_SERVICE_ACCOUNT_BOSCONIAGO). Carlos tiene la carpeta en C:\Users\carlo\Documents\Bosconiago.
 
-## Datos — `src/lib/datos.ts`
-- HOY no hay Firebase (Carlos va a crear una cuenta de Firebase nueva para esta app). Todo se guarda en el teléfono
-  (localStorage "bosconiago:datos"). Cuando exista Firebase, SOLO se reemplaza datos.ts; las pantallas no cambian.
-- Colecciones futuras: `usuarios` (nombre, telefono, rol pasajero|conductor|admin, creado; conductor: vehiculo{tipo,placa,
+## Datos — `src/lib/datos.ts` (FIREBASE desde 2026-12-08)
+- Firestore (default, nam5, modo producción) + Authentication correo/contraseña. App web "BosconiaGo web".
+  Ingreso: celular + clave de 4 números → correo <celular>@bosconiago.app, contraseña "bgo-<clave>".
+- Datos en vivo con onSnapshot (`vivo`: usuario propio, config/general, lugares, viaje activo; admin: todos los usuarios).
+- usuarios/{uid} = perfil PÚBLICO (perfil.descripcion, perfil.fotos.perfil/vehiculo); usuarios_privado/{uid} = cédula,
+  dirección, vencimientos y fotos de documentos (solo dueño y admin; `conDocumentos(u)` los junta). Fotos como data URL
+  comprimidas dentro del documento (no se usa Storage todavía).
+- admins/{uid} existe = administrador (se crea a mano en la consola). Reglas en `firestore.rules` (publicadas en consola).
+- Colecciones: `usuarios` (nombre, telefono, rol pasajero|conductor|admin, creado; conductor: vehiculo{tipo,placa,
   marca,color}, estado_conductor pendiente|aprobado|rechazado|suspendido, saldo, en_linea, motivo_estado),
   `movimientos_saldo` (conductor_id, tipo recarga|comision|ajuste, valor, saldo_despues, fecha, por, nota),
   `config/general` (comision_fija, por defecto 1000).
-- Ingreso con celular (10 dígitos) + clave de 4 números. Administrador de prueba: 3000000000 / 1234.
 
 ## Diseño (Carlos 2026-12-08: no le gustó el verde)
 - Estilo de app de viajes profesional tipo Uber/inDrive: negro tinta #111214 + amarillo taxi #ffc21a, fondos claros,

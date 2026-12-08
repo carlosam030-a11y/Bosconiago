@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Phone, Lock, MapPin } from 'lucide-react';
-import { ADMIN_PRUEBA, ingresar } from '../lib/datos';
+import { ingresar } from '../lib/datos';
 import { useSesion } from '../lib/sesion';
 import { Logo } from '../componentes/Iconos';
 import { Aviso } from '../componentes/Comunes';
@@ -66,9 +66,6 @@ export default function Ingreso() {
         {error && <Aviso tipo="error">{error}</Aviso>}
         <button className="boton boton-principal" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
         <Link to="/registro" className="boton boton-secundario">Crear cuenta</Link>
-        <p className="nota-prueba">
-          Versión de prueba (datos guardados solo en este teléfono). Administrador: {ADMIN_PRUEBA.telefono} · clave {ADMIN_PRUEBA.pin}
-        </p>
       </form>
     </div>
   );

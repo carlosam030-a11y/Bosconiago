@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Users, Bike, Settings, Check, X, Plus, Phone, IdCard, MapPinned } from 'lucide-react';
 import {
-  cambiarEstadoConductor, guardarConfig, leerConfig, listarUsuarios, NOMBRE_VEHICULO, pesos, recargarSaldo,
+  cambiarEstadoConductor, conDocumentos, guardarConfig, leerConfig, listarUsuarios, NOMBRE_VEHICULO, pesos, recargarSaldo,
   type Config, type EstadoConductor, type Tarifa, type TipoVehiculo, type Usuario,
 } from '../lib/datos';
 import { useDatos, useSesion } from '../lib/sesion';
@@ -92,7 +92,7 @@ function Conductores({ lista }: { lista: Usuario[] }) {
           </div>
           {c.motivo_estado && c.estado_conductor !== 'aprobado' && <small className="apagado">Motivo: {c.motivo_estado}</small>}
           <div className="acciones">
-            <button className="boton boton-chico boton-gris" onClick={() => setVer(c)}><IdCard size={16} /> Perfil y documentos</button>
+            <button className="boton boton-chico boton-gris" onClick={() => { setVer(c); void conDocumentos(c).then(setVer).catch(() => undefined); }}><IdCard size={16} /> Perfil y documentos</button>
             {c.estado_conductor === 'pendiente' && (
               <>
                 <button className="boton boton-chico boton-rojo" onClick={() => setRechazar({ u: c, estado: 'rechazado' })}><X size={16} /> Rechazar</button>
