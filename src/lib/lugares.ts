@@ -97,7 +97,7 @@ export async function buscarEnInternet(texto: string, senal?: AbortSignal, ampli
     }));
 }
 
-const TIPOS_PUEBLO = ['locality', 'sublocality', 'sublocality_level_1', 'administrative_area_level_2', 'administrative_area_level_3', 'neighborhood', 'colloquial_area'];
+const TIPOS_PUEBLO = ['locality', 'sublocality', 'sublocality_level_1', 'administrative_area_level_2', 'administrative_area_level_3'];
 
 // Al escoger un resultado de Google se pide dónde queda exactamente.
 export async function ubicarResultado(r: ResultadoInternet, ampliado = false): Promise<{ lat: number; lng: number; nombre: string; direccion?: string } | null> {
