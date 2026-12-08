@@ -16,6 +16,7 @@ import { IconoCategoria, IconoVehiculo } from '../componentes/Iconos';
 import { Aviso, Barra } from '../componentes/Comunes';
 import Mapa from '../componentes/Mapa';
 import BuscadorLugar from '../componentes/BuscadorLugar';
+import ResultadosLugar from '../componentes/ResultadosLugar';
 
 const TIPOS: { tipo: TipoVehiculo; detalle: string }[] = [
   { tipo: 'moto', detalle: '1 pasajero · el más rápido' },
@@ -63,6 +64,9 @@ function PedirViaje() {
   const [destino, setDestino] = useState<Punto | null>(null);
   const [campo, setCampo] = useState<Campo>('destino');
   const [centroMapa, setCentroMapa] = useState<LatLng | null>(null);
+  const [texto, setTexto] = useState('');
+  const [enfocado, setEnfocado] = useState(false);
+  const escribiendo = enfocado || texto.length > 0;
 
   // Cuando el GPS responde, ese es el punto de recogida (si la persona no ha escogido otro).
   useEffect(() => {
@@ -113,7 +117,7 @@ function PedirViaje() {
   return (
     <div className="pantalla">
       <Barra />
-      <Mapa origen={origen} alto="56dvh">
+      <Mapa origen={origen} alto={escribiendo ? '24dvh' : '56dvh'} centro={centroMapa}>
         <button className="boton-flotante redondo" style={{ right: 12, bottom: 34 }} aria-label="Mi ubicación"
           onClick={() => { leerGps(); if (gps) setCentroMapa({ ...gps }); }}>
           <Crosshair size={20} />
@@ -122,11 +126,28 @@ function PedirViaje() {
       <div className="hoja">
         <main className="contenido">
           <h1 className="saludo">Hola, {usuario?.nombre.split(' ')[0]}</h1>
-          <button className="buscar-falso" onClick={() => { setCampo('destino'); setVista('buscar'); }}>
-            <Search size={22} /> ¿A dónde vas?
+          <button className="origen-linea" onClick={() => { setCampo('origen'); setVista('buscar'); }}>
+            <span className="marca-a" />
+            <span>Recoger en <strong>{origen?.nombre ?? (estadoGps === 'buscando' ? 'buscando su ubicación…' : 'toque para escoger')}</strong></span>
+            <span className="enlace-suave">Cambiar</span>
           </button>
+          <div className={`campo-destino ${escribiendo ? 'activo' : ''}`}>
+            <Search size={22} />
+            <input value={texto} placeholder="¿A dónde vas?" enterKeyHint="search" autoComplete="off"
+              onFocus={() => setEnfocado(true)} onBlur={() => { if (!texto) setEnfocado(false); }}
+              onChange={(e) => setTexto(e.target.value)} />
+            {escribiendo && (
+              <button aria-label="Cerrar búsqueda" onMouseDown={(e) => e.preventDefault()} onClick={() => { setTexto(''); setEnfocado(false); (document.activeElement as HTMLElement | null)?.blur(); }}>
+                <X size={20} />
+              </button>
+            )}
+          </div>
 
-          {(recientes.length > 0 || atajos.length > 0) && (
+          {escribiendo ? (
+            <ResultadosLugar texto={texto}
+              alEscoger={(d) => { setDestino(d); setTexto(''); setEnfocado(false); irConfirmar(origen, d); }}
+              alFijarMapa={() => { setEnfocado(false); setTexto(''); fijarEnMapa('destino'); }} />
+          ) : (recientes.length > 0 || atajos.length > 0) && (
             <div className="atajos">
               {recientes.slice(0, 3).map((r) => (
                 <button key={'r' + r.nombre} className="atajo" onClick={() => { const d = { ...r, referencia: '' }; setDestino(d); irConfirmar(origen, d); }}>
@@ -141,14 +162,14 @@ function PedirViaje() {
             </div>
           )}
 
-          {estadoGps === 'error' && <Aviso tipo="alerta">No pudimos leer su ubicación. Active el GPS o escoja dónde lo recogen al buscar.</Aviso>}
-          {estadoGps === 'fuera' && <Aviso tipo="alerta">Usted está fuera de Bosconia. Escoja dónde lo recogen dentro del pueblo.</Aviso>}
+          {!escribiendo && estadoGps === 'error' && <Aviso tipo="alerta">No pudimos leer su ubicación. Active el GPS o escoja dónde lo recogen al buscar.</Aviso>}
+          {!escribiendo && estadoGps === 'fuera' && <Aviso tipo="alerta">Usted está fuera de Bosconia. Escoja dónde lo recogen dentro del pueblo.</Aviso>}
 
-          <button className="tarjeta tarjeta-enlace" disabled>
+          {!escribiendo && <button className="tarjeta tarjeta-enlace" disabled>
             <span className="opcion-icono"><Package size={24} /></span>
             <span className="opcion-texto"><strong>Enviar un paquete</strong><small>Entregas dentro de Bosconia (próximamente)</small></span>
             <ChevronRight size={20} />
-          </button>
+          </button>}
         </main>
       </div>
 
