@@ -325,7 +325,7 @@ function Confirmar({ origen, destino, domicilio = false, alCambiarReferencia, al
   const [enviando, setEnviando] = useState(false);
   const { lista: conectados } = useVehiculosMapa();
   const avance = useAvance(usuario?.id);
-  const gratis = !!avance?.tocaGratis && !domicilio;
+  const gratis = !!avance?.tocaGratis;
   const km = distanciaPorCalleKm(origen, destino);
   const tarifa = config?.tarifas[tipo];
   const sugerido = tarifa && !esViaje ? precioSugerido(tarifa, km, destino) : 0;
@@ -461,7 +461,7 @@ function Confirmar({ origen, destino, domicilio = false, alCambiarReferencia, al
 
           {error && <Aviso tipo="error">{error}</Aviso>}
           <button className="boton boton-acento boton-grande" disabled={!tarifa || enviando || !disponible(tipo)} onClick={() => void pedir()}>
-            {enviando ? 'Enviando…' : domicilio ? `Pedir domicilio por ${pesos(precio)}` : gratis ? `Pedir ${NOMBRE_VEHICULO[tipo].toLowerCase()} GRATIS` : `Pedir ${NOMBRE_VEHICULO[tipo].toLowerCase()} ${precio ? 'por ' + pesos(precio) : 'a convenir'}`}
+            {enviando ? 'Enviando…' : domicilio ? (gratis ? 'Pedir domicilio GRATIS' : `Pedir domicilio por ${pesos(precio)}`) : gratis ? `Pedir ${NOMBRE_VEHICULO[tipo].toLowerCase()} GRATIS` : `Pedir ${NOMBRE_VEHICULO[tipo].toLowerCase()} ${precio ? 'por ' + pesos(precio) : 'a convenir'}`}
           </button>
         </main>
       </div>

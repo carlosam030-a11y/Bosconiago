@@ -698,8 +698,8 @@ export async function pedirViaje(pasajero: Usuario, d: DatosViaje): Promise<void
     if (limpiarTelefono(dm.recibe_telefono).length !== 10) throw new Error('El celular de quien recibe debe tener 10 números.');
     d = { ...d, domicilio: { que_lleva: dm.que_lleva.trim(), recibe_nombre: dm.recibe_nombre.trim(), recibe_telefono: limpiarTelefono(dm.recibe_telefono) } };
   }
-  // La carrera gratis se confirma de nuevo aquí (no basta con lo que diga la pantalla). Los domicilios no son gratis.
-  const gratis = d.gratis && d.servicio !== 'domicilio' ? (await avanceGratisDe(pasajero.id)).tocaGratis : false;
+  // La carrera gratis se confirma de nuevo aquí (no basta con lo que diga la pantalla). También vale para domicilios.
+  const gratis = d.gratis ? (await avanceGratisDe(pasajero.id)).tocaGratis : false;
   try {
     await addDoc(collection(db, 'viajes'), limpiar({
       pasajero_id: pasajero.id, pasajero_nombre: pasajero.nombre, pasajero_telefono: pasajero.telefono,
@@ -718,7 +718,7 @@ export function calcularAvance(viajes: Viaje[], meta: number): AvanceGratis {
   let validas = 0;
   let gratisUsadas = 0;
   for (const v of [...viajes].sort((a, b) => a.creado - b.creado)) {
-    if (v.estado !== 'terminado' || v.servicio === 'domicilio') continue; // los domicilios no cuentan para la gratis
+    if (v.estado !== 'terminado') continue; // viajes y domicilios cuentan igual (Carlos 2026-12-08)
     if (v.gratis) { gratisUsadas++; continue; }
     if ((v.distancia_km ?? 0) < 0.5) continue;
     const dia = new Date((v.terminado ?? v.creado) - 5 * 3600 * 1000).toISOString().slice(0, 10);

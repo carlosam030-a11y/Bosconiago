@@ -152,7 +152,7 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
   destino = dónde se ENTREGA, qué se lleva, quién recibe (nombre y celular). Solo moto y motocarro, mismo precio (mínima
   $3.000 / $4.000, solo subir) y misma comisión. viaje.servicio = 'domicilio', viaje.domicilio {que_lleva, recibe_nombre,
   recibe_telefono}. Al conductor le llega igual que una carrera con etiqueta DOMICILIO; pasos: Ya llegué a recoger → Ya lo
-  tengo: salir a entregar (comisión) → Entregado: terminar; puede llamar/WhatsApp a quien recibe. No cuentan para la gratis.
+  tengo: salir a entregar (comisión) → Entregado: terminar; puede llamar/WhatsApp a quien recibe. Los domicilios SÍ cuentan para la carrera gratis y el número 51 puede ser un domicilio gratis (Carlos).
 
 ## Saludo con bendición (Carlos 2026-12-08) — `src/componentes/Bendicion.tsx`
 - La PRIMERA vez que cada usuario abre la app en el día (localStorage por usuario y fecha de Colombia): "Buenos días/tardes/
