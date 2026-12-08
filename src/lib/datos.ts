@@ -20,7 +20,9 @@ export interface FotosConductor {
   perfil: string; // foto de la cara del conductor (la ve el pasajero)
   cedula: string; // cédula por delante
   cedula_reverso?: string;
-  licencia?: string; // licencia de conducción
+  licencia?: string; // licencia de conducción (opcional por ahora)
+  soat?: string; // opcional por ahora
+  tecnomecanica?: string; // revisión técnico-mecánica, opcional por ahora
   vehiculo: string; // foto del vehículo completo (la ve el pasajero)
   placa: string; // foto de la placa
 }
@@ -31,6 +33,9 @@ export interface PerfilConductor {
   direccion: string; // dónde vive
   descripcion: string; // "Soy trabajador, cristiano, padre de familia…" (lo ve el pasajero)
   fotos: FotosConductor;
+  // Fechas de vencimiento (AAAA-MM-DD) de los documentos que tenga. Todo opcional por ahora (Carlos 2026-12-08):
+  // se registra con o sin licencia/SOAT/tecnomecánica; después se decide cómo lo ve el pasajero.
+  vencimientos?: { licencia?: string; soat?: string; tecnomecanica?: string };
 }
 
 // Colección futura: `usuarios`
@@ -429,6 +434,7 @@ export function guardarReciente(usuarioId: string, p: Punto) {
 
 export const NOMBRE_FOTO: Record<keyof FotosConductor, string> = {
   perfil: 'foto suya', cedula: 'cédula (frente)', cedula_reverso: 'cédula (atrás)', licencia: 'licencia de conducción',
+  soat: 'SOAT', tecnomecanica: 'tecnomecánica',
   vehiculo: 'foto del vehículo', placa: 'foto de la placa',
 };
 

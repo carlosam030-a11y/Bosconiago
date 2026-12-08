@@ -1,6 +1,6 @@
 // Tarjeta con el perfil del conductor: la ve el pasajero (foto, nombre, vehículo, placa, descripción)
 // y el administrador con todos los documentos para aprobarlo.
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { NOMBRE_FOTO, NOMBRE_VEHICULO, type FotosConductor, type Usuario } from '../lib/datos';
 import { IconoVehiculo } from './Iconos';
 
@@ -9,7 +9,7 @@ export default function PerfilConductor({ conductor, completo = false }: { condu
   const v = conductor.vehiculo;
   const p = conductor.perfil;
   const fotosPublicas: (keyof FotosConductor)[] = ['vehiculo'];
-  const fotosVer: (keyof FotosConductor)[] = completo ? ['vehiculo', 'placa', 'cedula', 'cedula_reverso', 'licencia'] : fotosPublicas;
+  const fotosVer: (keyof FotosConductor)[] = completo ? ['vehiculo', 'placa', 'cedula', 'cedula_reverso', 'licencia', 'soat', 'tecnomecanica'] : fotosPublicas;
 
   return (
     <div className="formulario">
@@ -47,6 +47,9 @@ export default function PerfilConductor({ conductor, completo = false }: { condu
           <dt>Vive en</dt><dd>{p.direccion}</dd>
           <dt>Celular</dt><dd>{conductor.telefono}</dd>
           <dt>Registro</dt><dd>{new Date(conductor.creado).toLocaleDateString('es-CO')}</dd>
+          {(['licencia', 'soat', 'tecnomecanica'] as const).map((k) => (
+            <Fragment key={k}><dt>{k === 'licencia' ? 'Licencia' : k === 'soat' ? 'SOAT' : 'Tecnomecánica'}</dt><dd>{estadoDoc(!!p.fotos[k], p.vencimientos?.[k])}</dd></Fragment>
+          ))}
         </dl>
       )}
       {completo && !p && <small className="apagado">Este conductor se registró antes de que se pidieran fotos y documentos.</small>}
@@ -54,4 +57,13 @@ export default function PerfilConductor({ conductor, completo = false }: { condu
       {grande && <div className="foto-grande" onClick={() => setGrande(null)}><img src={grande} alt="" /></div>}
     </div>
   );
+}
+
+function estadoDoc(tieneFoto: boolean, vence?: string): string {
+  if (!tieneFoto && !vence) return 'No la subió';
+  if (!vence) return 'Subida, sin fecha';
+  const [a, m, d] = vence.split('-').map(Number);
+  const fecha = new Date(a, m - 1, d);
+  const texto = fecha.toLocaleDateString('es-CO');
+  return fecha < new Date() ? `VENCIDA (${texto})` : `Vigente hasta ${texto}`;
 }

@@ -11,6 +11,11 @@ import CampoFoto from '../componentes/CampoFoto';
 import PerfilConductor from '../componentes/PerfilConductor';
 
 const TIPOS: TipoVehiculo[] = ['moto', 'motocarro', 'carro'];
+const DOCUMENTOS: { k: 'licencia' | 'soat' | 'tecnomecanica'; nombre: string }[] = [
+  { k: 'licencia', nombre: 'Licencia de conducción' },
+  { k: 'soat', nombre: 'SOAT' },
+  { k: 'tecnomecanica', nombre: 'Tecnomecánica' },
+];
 const EJEMPLOS = ['Padre de familia', 'Cristiano', 'Responsable y puntual', 'Conozco todo Bosconia', 'Manejo con cuidado', 'Más de 5 años conduciendo'];
 
 export default function Registro() {
@@ -21,6 +26,7 @@ export default function Registro() {
   const [d, setD] = useState({ nombre: '', telefono: '', pin: '', pin2: '', cedula: '', direccion: '', placa: '', marca: '', modelo: '', color: '', descripcion: '' });
   const [tipo, setTipo] = useState<TipoVehiculo>('moto');
   const [fotos, setFotos] = useState<Partial<FotosConductor>>({});
+  const [venc, setVenc] = useState<{ licencia?: string; soat?: string; tecnomecanica?: string }>({});
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const campo = (k: keyof typeof d) => ({ value: d[k], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setD({ ...d, [k]: e.target.value }) });
@@ -58,7 +64,7 @@ export default function Registro() {
       await registrar({
         nombre: d.nombre, telefono: d.telefono, pin: d.pin, rol,
         vehiculo: rol === 'conductor' ? { tipo, placa: d.placa, marca: d.marca, modelo: d.modelo, color: d.color } : undefined,
-        perfil: rol === 'conductor' ? { cedula: d.cedula, direccion: d.direccion, descripcion: d.descripcion, fotos: fotos as FotosConductor } : undefined,
+        perfil: rol === 'conductor' ? { cedula: d.cedula, direccion: d.direccion, descripcion: d.descripcion, fotos: fotos as FotosConductor, vencimientos: venc } : undefined,
       });
       await refrescar();
       ir('/');
@@ -153,14 +159,24 @@ export default function Registro() {
 
         {paso === 3 && (
           <>
-            <div className="paso-titulo"><h1>Documentos</h1><p>Paso 3 de 4. Su foto la verá el pasajero. La cédula y la licencia solo las ve el administrador.</p></div>
+            <div className="paso-titulo"><h1>Documentos</h1><p>Paso 3 de 4. Su foto la verá el pasajero. Los documentos los revisa el administrador.</p></div>
             <div className="fotos-grid">
               <CampoFoto etiqueta="Foto suya (de frente)" obligatoria redonda camara="user" {...foto('perfil')} />
               <CampoFoto etiqueta="Cédula por delante" obligatoria camara="environment" {...foto('cedula')} />
               <CampoFoto etiqueta="Cédula por detrás" camara="environment" {...foto('cedula_reverso')} />
-              <CampoFoto etiqueta="Licencia de conducción" camara="environment" {...foto('licencia')} />
             </div>
             <small className="apagado">Las marcadas con * son obligatorias. La foto suya debe ser de frente, sin gafas oscuras ni gorra.</small>
+
+            <div className="subtitulo">Documentos del vehículo y licencia</div>
+            <p className="apagado" style={{ fontSize: '.88rem', marginTop: -8 }}>Si los tiene, súbalos con su fecha de vencimiento. Si no los tiene, igual puede registrarse.</p>
+            {DOCUMENTOS.map(({ k, nombre }) => (
+              <div key={k} className="documento">
+                <CampoFoto etiqueta={nombre} camara="environment" {...foto(k)} />
+                <label className="campo"><span>Vence <small>(opcional)</small></span>
+                  <input type="date" value={venc[k] ?? ''} onChange={(e) => setVenc({ ...venc, [k]: e.target.value })} />
+                </label>
+              </div>
+            ))}
           </>
         )}
 
