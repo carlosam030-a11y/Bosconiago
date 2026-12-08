@@ -5,7 +5,7 @@
 // 4) Confirmar: vehículo, precio ofrecido (regateo), referencia y nota para el conductor.
 // 5) Esperando: buscando conductor, subir la oferta o cancelar.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Banknote, CheckCircle2, Gift, ChevronRight, Clock, Crosshair, MessageCircle, Minus, Package, Phone, Plus, Search, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Gift, ChevronRight, Clock, Crosshair, MessageCircle, Minus, Phone, Plus, Search, X } from 'lucide-react';
 import {
   cambiarOferta, cancelarViaje, escogerOferta, guardarReciente, leerViaje, NOMBRE_PAGO, SERVICIO, leerConfig, leerRecientes, listarLugares,
   NOMBRE_VEHICULO, pedirViaje, pesos, viajeActivoDe, VIGENCIA_OFERTA_MS,
@@ -180,6 +180,9 @@ function PedirViaje() {
     <div className="pantalla">
       <Barra />
       <Mapa origen={origen} alto={escribiendo ? '24dvh' : '56dvh'} centro={centroMapa} vehiculos={vehiculos}>
+        {!escribiendo && vehiculos.length > 0 && (
+          <div className="pildora-cerca"><span />{vehiculos.length === 1 ? '1 conductor conectado' : `${vehiculos.length} conductores conectados`}</div>
+        )}
         <button className="boton-flotante redondo" style={{ right: 12, bottom: 34 }} aria-label="Mi ubicación"
           onClick={() => { leerGps(); if (gps) setCentroMapa({ ...gps }); }}>
           <Crosshair size={20} />
@@ -187,15 +190,15 @@ function PedirViaje() {
       </Mapa>
       <div className="hoja">
         <main className="contenido">
-          <h1 className="saludo">Hola, {usuario?.nombre.split(' ')[0]}</h1>
-          <button className="origen-linea" onClick={() => { setCampo('origen'); setVista('buscar'); }}>
-            <span className="marca-a" />
-            <span>Recoger en <strong>{origen?.nombre ?? (estadoGps === 'buscando' ? 'buscando su ubicación…' : 'toque para escoger')}</strong></span>
-            <span className="enlace-suave">Cambiar</span>
-          </button>
+          {!escribiendo && (
+            <div className="titulo-inicio">
+              <span>Hola, {usuario?.nombre.split(' ')[0]}</span>
+              <h1>¿A dónde vas?</h1>
+            </div>
+          )}
           <div className={`campo-destino ${escribiendo ? 'activo' : ''}`}>
             <Search size={22} />
-            <input value={texto} placeholder="¿A dónde vas?" enterKeyHint="search" autoComplete="off"
+            <input value={texto} placeholder="Escriba el sitio o la dirección" enterKeyHint="search" autoComplete="off" aria-label="¿A dónde vas?"
               onFocus={() => setEnfocado(true)} onBlur={() => { if (!texto) setEnfocado(false); }}
               onChange={(e) => setTexto(e.target.value)} />
             {escribiendo && (
@@ -204,21 +207,26 @@ function PedirViaje() {
               </button>
             )}
           </div>
+          <button className="origen-linea" onClick={() => { setCampo('origen'); setVista('buscar'); }}>
+            <span className="marca-a" />
+            <span>Lo recogemos en <strong>{origen?.nombre === 'Mi ubicación actual' ? 'su ubicación actual' : origen?.nombre ?? (estadoGps === 'buscando' ? 'buscando su ubicación…' : 'toque para escoger')}</strong></span>
+            <span className="enlace-suave">Cambiar</span>
+          </button>
 
           {escribiendo ? (
             <ResultadosLugar texto={texto} ampliado
               alEscoger={(d) => { setDestino(d); setTexto(''); setEnfocado(false); irConfirmar(origen, d); }}
               alFijarMapa={() => { setEnfocado(false); setTexto(''); fijarEnMapa('destino'); }} />
           ) : (
-            <div className="atajos">
+            <div className="atajos-3">
               {recientes.slice(0, 3).map((r) => (
-                <button key={'r' + r.nombre} className="atajo" onClick={() => { const d = { ...r, referencia: '' }; setDestino(d); irConfirmar(origen, d); }}>
-                  <span className="icono-lugar"><Clock size={15} /></span><span>{r.nombre}</span>
+                <button key={'r' + r.nombre} className="atajo-3" onClick={() => { const d = { ...r, referencia: '' }; setDestino(d); irConfirmar(origen, d); }}>
+                  <span className="icono-lugar"><Clock size={17} /></span><span>{r.nombre}</span>
                 </button>
               ))}
-              {atajos.map((l) => (
-                <button key={l.id} className="atajo" onClick={() => { const d = { lat: l.lat, lng: l.lng, nombre: l.nombre, referencia: '' }; setDestino(d); irConfirmar(origen, d); }}>
-                  <span className="icono-lugar"><IconoCategoria categoria={l.categoria} tamano={15} /></span><span>{l.nombre}</span>
+              {atajos.slice(0, 6 - Math.min(3, recientes.length)).map((l) => (
+                <button key={l.id} className="atajo-3" onClick={() => { const d = { lat: l.lat, lng: l.lng, nombre: l.nombre, referencia: '' }; setDestino(d); irConfirmar(origen, d); }}>
+                  <span className="icono-lugar"><IconoCategoria categoria={l.categoria} tamano={17} /></span><span>{l.nombre}</span>
                 </button>
               ))}
             </div>
@@ -228,11 +236,6 @@ function PedirViaje() {
           {!escribiendo && estadoGps === 'error' && <Aviso tipo="alerta">No pudimos leer su ubicación. Active el GPS o escoja dónde lo recogen al buscar.</Aviso>}
           {!escribiendo && estadoGps === 'fuera' && <Aviso tipo="alerta">Usted está fuera de Bosconia. Escoja dónde lo recogen dentro del pueblo.</Aviso>}
 
-          {!escribiendo && <button className="tarjeta tarjeta-enlace" disabled>
-            <span className="opcion-icono"><Package size={24} /></span>
-            <span className="opcion-texto"><strong>Enviar un paquete</strong><small>Entregas dentro de Bosconia (próximamente)</small></span>
-            <ChevronRight size={20} />
-          </button>}
         </main>
       </div>
 
@@ -340,18 +343,11 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
       </Mapa>
       <div className="hoja">
         <main className="contenido">
-          <section className="tarjeta ruta-resumen">
-            <button className="ruta-fila" onClick={() => alEditar('origen')}>
-              <span className="marca-a" style={{ margin: '0 6px' }} />
-              <span className="opcion-texto"><small>Recogida</small><strong>{origen.nombre || 'Punto de recogida'}</strong></span>
-              <ChevronRight size={18} />
-            </button>
-            <button className="ruta-fila" onClick={() => alEditar('destino')}>
-              <span className="marca-b" style={{ margin: '0 6px' }} />
-              <span className="opcion-texto"><small>Destino · {textoDistancia(km)} aprox.</small><strong>{destino.nombre || 'Destino'}</strong></span>
-              <ChevronRight size={18} />
-            </button>
-          </section>
+          <div className="paso-fila"><span className="paso-chip">Paso 1 de 3</span><span>Escoja el vehículo y ofrezca su precio</span></div>
+          <div className="ruta-simple">
+            <button onClick={() => alEditar('origen')}><span className="marca-a" /><small>Desde</small><strong>{origen.nombre === 'Mi ubicación actual' ? 'Su ubicación actual' : origen.nombre || 'Punto de recogida'}</strong><ChevronRight size={16} /></button>
+            <button onClick={() => alEditar('destino')}><span className="marca-b" /><small>Hasta</small><strong>{destino.nombre || 'Destino'}</strong><span className="km">{textoDistancia(km)}</span></button>
+          </div>
 
           {gratis && (
             <section className="tarjeta fidelidad fidelidad-lista">
@@ -360,9 +356,6 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
                 <small>{config?.promo?.tope_gratis ? `BosconiaGo paga hasta ${pesos(config.promo.tope_gratis)}; si cuesta más, usted paga solo la diferencia.` : 'Usted no paga nada: BosconiaGo le paga al conductor.'}</small></div>
             </section>
           )}
-          <label className="campo"><span>Referencia para encontrarlo <small>(opcional)</small></span>
-            <input value={origen.referencia} onChange={(e) => alCambiarReferencia(e.target.value)} placeholder="Ej: frente a la iglesia, casa azul" maxLength={80} />
-          </label>
 
           <div className="lista-vehiculos">
             {TIPOS.map(({ tipo: t, detalle }) => {
@@ -384,14 +377,14 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
           </div>
 
           {!esViaje && tarifa && (
-            <section className="tarjeta oferta">
-              <div className="oferta-cabeza"><span>Ofrezca su precio</span><small>Sugerido {pesos(sugerido)}</small></div>
+            <section className="oferta-oscura">
+              <div className="oferta-cabeza"><span>Su oferta</span><span>Sugerido {pesos(sugerido)}</span></div>
               <div className="oferta-control">
                 <button aria-label="Bajar 500" disabled={precio - 500 < tarifa.minima} onClick={() => setOferta(precio - 500)}><Minus size={22} /></button>
                 <strong>{pesos(precio)}</strong>
                 <button aria-label="Subir 500" onClick={() => setOferta(precio + 500)}><Plus size={22} /></button>
               </div>
-              <div className="oferta-pie"><Banknote size={16} /> Los conductores aceptan o le proponen otro precio</div>
+              <div className="oferta-pie">Si ofrece más, le responden más rápido</div>
             </section>
           )}
 
@@ -419,21 +412,24 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
           )}
 
           <div className="campo"><span>¿Cómo va a pagar?</span>
-            <div className="chips">
+            <div className="chips-pago">
               {(Object.keys(NOMBRE_PAGO) as MetodoPago[]).map((m) => (
                 <button key={m} className={pago === m ? 'activo' : ''} onClick={() => setPago(m)}>{NOMBRE_PAGO[m]}</button>
               ))}
             </div>
-            <small>El conductor lo ve antes de aceptar. Si es transferencia, le paga directamente a él al llegar.</small>
+            <small>El conductor lo ve antes de aceptar. Le paga a él al llegar.</small>
           </div>
 
+          <label className="campo"><span>Referencia para encontrarlo <small>(opcional)</small></span>
+            <input value={origen.referencia} onChange={(e) => alCambiarReferencia(e.target.value)} placeholder="Ej: frente a la iglesia, casa azul" maxLength={80} />
+          </label>
           <label className="campo"><span>Comentario para el conductor <small>(opcional)</small></span>
             <input value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Ej: llevo una maleta, voy con un niño" maxLength={100} />
           </label>
 
           {error && <Aviso tipo="error">{error}</Aviso>}
-          <button className="boton boton-acento" disabled={!tarifa || enviando} onClick={() => void pedir()}>
-            {enviando ? 'Enviando…' : gratis ? `Pedir ${NOMBRE_VEHICULO[tipo].toLowerCase()} GRATIS` : `Pedir ${NOMBRE_VEHICULO[tipo].toLowerCase()} · ${precio ? pesos(precio) : 'a convenir'}`}
+          <button className="boton boton-acento boton-grande" disabled={!tarifa || enviando} onClick={() => void pedir()}>
+            {enviando ? 'Enviando…' : gratis ? `Pedir ${NOMBRE_VEHICULO[tipo].toLowerCase()} GRATIS` : `Pedir ${NOMBRE_VEHICULO[tipo].toLowerCase()} ${precio ? 'por ' + pesos(precio) : 'a convenir'}`}
           </button>
         </main>
       </div>
@@ -468,46 +464,47 @@ function Esperando({ viaje }: { viaje: Viaje }) {
   return (
     <div className="pantalla">
       <Barra />
-      <Mapa origen={origen} destino={destino} vehiculos={vehiculos} alto={vigentes.length ? '26dvh' : '36dvh'} relleno={{ abajo: 20 }} />
-      <div className="hoja">
+      {vigentes.length > 0 ? (
+        <header className="cabecera-negra">
+          <div className="paso-fila"><span className="paso-chip">Paso 2 de 3</span><span>Escoja su conductor</span></div>
+          <h1>{vigentes.length === 1 ? '1 conductor le respondió' : `${vigentes.length} conductores le respondieron`}</h1>
+          <div className="resumen">Usted ofreció <strong>{viaje.precio_ofrecido ? pesos(viaje.precio_ofrecido) : 'a convenir'}</strong> · {NOMBRE_VEHICULO[viaje.tipo_vehiculo]} a {viaje.destino.nombre || 'su destino'} · {NOMBRE_PAGO[viaje.pago] ?? 'Efectivo'}</div>
+        </header>
+      ) : (
+        <Mapa origen={origen} destino={destino} vehiculos={vehiculos} alto="34dvh" relleno={{ abajo: 20 }} />
+      )}
+      <div className={vigentes.length ? '' : 'hoja'}>
         <main className="contenido">
           {vigentes.length > 0 ? (
-            <>
-              <div className="subtitulo">{vigentes.length === 1 ? '1 conductor le respondió' : `${vigentes.length} conductores le respondieron`}</div>
-              {vigentes.map((o) => (
-                <TarjetaOferta key={o.id} oferta={o} viaje={viaje} ahora={ahora}
-                  alDescartar={() => setDescartadas(new Set([...descartadas, o.id + o.creado]))} />
-              ))}
-            </>
+            vigentes.map((o) => (
+              <TarjetaOferta key={o.id} oferta={o} viaje={viaje} ahora={ahora}
+                alDescartar={() => setDescartadas(new Set([...descartadas, o.id + o.creado]))} />
+            ))
           ) : (
-            <section className="buscando">
-              <div className="buscando-icono"><IconoVehiculo tipo={viaje.tipo_vehiculo} tamano={34} /></div>
-              <h2>Buscando {NOMBRE_VEHICULO[viaje.tipo_vehiculo].toLowerCase()}…</h2>
-              {esViaje && <p className="apagado">{viaje.pasajeros ?? 1} {viaje.pasajeros === 1 || !viaje.pasajeros ? 'pasajero' : 'pasajeros'} · sale {!viaje.salida || viaje.salida === 'ahora' ? 'ahora' : 'a las ' + viaje.salida}</p>}
-              <p className="apagado">{vehiculos.length ? `${vehiculos.length} ${vehiculos.length === 1 ? 'conductor conectado ve' : 'conductores conectados ven'} su solicitud.` : 'Todavía no hay conductores conectados. Espere un momento.'} Aquí le saldrán sus respuestas con foto, placa y precio.</p>
-              <div className="buscando-precio">{viaje.precio_ofrecido ? pesos(viaje.precio_ofrecido) : 'A convenir'}</div>
-              {viaje.gratis && <span className="etiqueta-gratis"><Gift size={14} /> Carrera gratis: la paga BosconiaGo</span>}
-              <small className="apagado">{textoDistancia(viaje.distancia_km)} aprox. · pago: {NOMBRE_PAGO[viaje.pago] ?? 'Efectivo'}</small>
-            </section>
+            <>
+              <div className="paso-fila"><span className="paso-chip">Paso 2 de 3</span><span>Esperando que los conductores respondan</span></div>
+              <section className="buscando">
+                <div className="buscando-icono"><IconoVehiculo tipo={viaje.tipo_vehiculo} tamano={34} /></div>
+                <h2>Buscando {NOMBRE_VEHICULO[viaje.tipo_vehiculo].toLowerCase()}…</h2>
+                {esViaje && <p className="apagado">{viaje.pasajeros ?? 1} {viaje.pasajeros === 1 || !viaje.pasajeros ? 'pasajero' : 'pasajeros'} · sale {!viaje.salida || viaje.salida === 'ahora' ? 'ahora' : 'a las ' + viaje.salida}</p>}
+                <p className="apagado">{vehiculos.length ? `${vehiculos.length} ${vehiculos.length === 1 ? 'conductor conectado ve' : 'conductores conectados ven'} su solicitud.` : 'Todavía no hay conductores conectados. Espere un momento.'} Aquí le saldrán sus respuestas con foto, placa y precio.</p>
+                <div className="buscando-precio">{viaje.precio_ofrecido ? pesos(viaje.precio_ofrecido) : 'A convenir'}</div>
+                {viaje.gratis && <span className="etiqueta-gratis"><Gift size={14} /> Carrera gratis: la paga BosconiaGo</span>}
+                <small className="apagado">{viaje.destino.nombre || 'Destino'} · {textoDistancia(viaje.distancia_km)} aprox. · {NOMBRE_PAGO[viaje.pago] ?? 'Efectivo'}</small>
+              </section>
+            </>
           )}
-
-          <section className="tarjeta ruta-resumen">
-            <div className="ruta-fila"><span className="marca-a" style={{ margin: '0 6px' }} />
-              <span className="opcion-texto"><small>Recogida{viaje.origen.referencia ? ' · ' + viaje.origen.referencia : ''}</small><strong>{viaje.origen.nombre || 'Punto de recogida'}</strong></span></div>
-            <div className="ruta-fila"><span className="marca-b" style={{ margin: '0 6px' }} />
-              <span className="opcion-texto"><small>Destino · su oferta {viaje.precio_ofrecido ? pesos(viaje.precio_ofrecido) : 'a convenir'}</small><strong>{viaje.destino.nombre || 'Destino'}</strong></span></div>
-          </section>
-
-          {!esViaje && <div className="subtitulo">¿Nadie acepta? Suba su oferta</div>}
-          {!esViaje && <div className="chips chips-grandes">
-            <button onClick={() => void subir(500)}>+ {pesos(500)}</button>
-            <button onClick={() => void subir(1000)}>+ {pesos(1000)}</button>
-            <button onClick={() => void subir(2000)}>+ {pesos(2000)}</button>
-            {viaje.precio_ofrecido - 500 >= minima && <button onClick={() => void subir(-500)}>− {pesos(500)}</button>}
-          </div>}
           {error && <Aviso tipo="error">{error}</Aviso>}
 
-          <button className="boton boton-rojo" onClick={() => void cancelarViaje(viaje.id, 'pasajero')}><X size={18} /> Cancelar solicitud</button>
+          <div className="barra-subir">
+            {!esViaje && <small>¿Quiere que le respondan más? Suba su oferta:</small>}
+            <div className={esViaje ? '' : 'botones-3'}>
+              {!esViaje && <button className="boton boton-secundario" onClick={() => void subir(500)}>+ {pesos(500)}</button>}
+              {!esViaje && <button className="boton boton-secundario" onClick={() => void subir(1000)}>+ {pesos(1000)}</button>}
+              <button className="boton boton-cancelar" onClick={() => void cancelarViaje(viaje.id, 'pasajero')}>Cancelar</button>
+            </div>
+            {!esViaje && viaje.precio_ofrecido - 500 >= minima && <button className="enlace-suave" style={{ border: 0, background: 'none', fontSize: '.82rem' }} onClick={() => void subir(-500)}>Bajar $500</button>}
+          </div>
         </main>
       </div>
     </div>
@@ -536,17 +533,17 @@ function TarjetaOferta({ oferta, viaje, ahora, alDescartar }: { oferta: Oferta; 
         <div className="opcion-texto">
           <strong>{oferta.nombre} <Promedio usuario={perfil} /></strong>
           <small>{NOMBRE_VEHICULO[oferta.tipo]} {oferta.marca} · {oferta.color}</small>
-          <span><span className="placa">{oferta.placa}</span>{oferta.distancia_m != null && <small className="apagado"> · a {textoMetros(oferta.distancia_m / 1000)}, llega en {minutosLlegada(oferta.distancia_m / 1000)} min</small>}</span>
+          <span><span className="placa">{oferta.placa}</span>{oferta.distancia_m != null && <small className="apagado"> · llega en {minutosLlegada(oferta.distancia_m / 1000)} min</small>}</span>
         </div>
         <div className="oferta-valor">
           <strong>{pesos(oferta.precio)}</strong>
-          {contra && <small>{oferta.precio > viaje.precio_ofrecido ? 'Propone otro precio' : 'Más barato'}</small>}
+          <small>{!viaje.precio_ofrecido ? 'Su precio de viaje' : !contra ? 'Su precio' : oferta.precio > viaje.precio_ofrecido ? `Pide ${pesos(oferta.precio - viaje.precio_ofrecido)} más` : 'Más barato'}</small>
         </div>
       </div>
       {error && <Aviso tipo="error">{error}</Aviso>}
-      <div className="botones-paso">
+      <div className="botones-3">
         <button className="boton boton-gris" onClick={alDescartar}>No</button>
-        <button className="boton boton-gris" onClick={() => setVerPerfil(true)}>Perfil</button>
+        <button className="boton boton-gris" onClick={() => setVerPerfil(true)}>Ver perfil</button>
         <button className="boton boton-acento" disabled={enviando} onClick={() => void aceptar()}>Aceptar</button>
       </div>
       {verPerfil && perfil && (
@@ -580,7 +577,7 @@ function EnViaje({ viaje }: { viaje: Viaje }) {
   const llegoAntes = useRef(!!viaje.llego);
   useEffect(() => { if (viaje.llego && !llegoAntes.current) sonar('llego'); llegoAntes.current = !!viaje.llego; }, [viaje.llego]);
 
-  const titulo = enCurso ? 'En viaje' : viaje.llego ? '¡Su conductor llegó!' : 'Su conductor viene en camino';
+  const titulo = enCurso ? `Van para ${viaje.destino.nombre || 'su destino'}` : viaje.llego ? '¡Su conductor llegó!' : `${c?.nombre.split(' ')[0] ?? 'Su conductor'} viene por usted`;
   const detalle = enCurso
     ? (km != null ? `Faltan ${textoMetros(km)} para llegar` : 'Disfrute el viaje')
     : viaje.llego ? `Busque ${c ? `la ${NOMBRE_VEHICULO[tipo].toLowerCase()} ${c.color.toLowerCase()} placa ${c.placa}` : 'a su conductor'}`
@@ -592,46 +589,42 @@ function EnViaje({ viaje }: { viaje: Viaje }) {
       <Mapa origen={enCurso ? null : origen} destino={destino} vehiculos={vehiculos} alto="42dvh" relleno={{ abajo: 20 }} />
       <div className="hoja">
         <main className="contenido">
-          <section className={`estado-viaje ${viaje.llego && !enCurso ? 'estado-llego' : ''}`}>
+          <div className="paso-fila"><span className="paso-chip">Paso 3 de 3</span><span>Su viaje</span></div>
+          <section className={`caja-estado ${viaje.llego && !enCurso ? 'llego' : ''}`}>
             <h2>{titulo}</h2>
             <span>{detalle}</span>
           </section>
+          <div className="etapas">
+            {['Viene en camino', 'Llegó', 'En viaje'].map((nombre, i) => {
+              const etapa = enCurso ? 2 : viaje.llego ? 1 : 0;
+              return <div key={nombre} className={`${i <= etapa ? 'hecha' : ''} ${i === etapa ? 'actual' : ''}`}>{nombre}</div>;
+            })}
+          </div>
 
           {c && (
-            <section className="tarjeta">
-              <div className="perfil-cabeza">
-                {foto ? <img className="avatar grande" src={foto} alt={c.nombre} onClick={() => setVerPerfil(true)} /> : <span className="avatar grande" />}
+            <>
+              <div className="perfil-cabeza conductor-asignado">
+                {foto ? <img className="avatar" src={foto} alt={c.nombre} onClick={() => setVerPerfil(true)} /> : <span className="avatar" />}
                 <div className="opcion-texto">
-                  <h2>{c.nombre}</h2>
-                  <Promedio usuario={conductor} />
-                  <small>{NOMBRE_VEHICULO[tipo]} {c.marca} · {c.color}</small>
-                  <span><span className="placa placa-grande">{c.placa}</span></span>
+                  <strong>{c.nombre}</strong>
+                  <small><Promedio usuario={conductor} /> · {NOMBRE_VEHICULO[tipo]} {c.marca} {c.color.toLowerCase()}</small>
                 </div>
+                <span className="placa placa-grande">{c.placa}</span>
               </div>
-              <div className="contacto">
+              <div className="botones-2">
                 <a className="boton boton-gris" href={enlaceLlamar(c.telefono)}><Phone size={18} /> Llamar</a>
                 <a className="boton boton-gris" href={enlaceWhatsapp(c.telefono)} target="_blank" rel="noreferrer"><MessageCircle size={18} /> WhatsApp</a>
-                {conductor && <button className="boton boton-gris" onClick={() => setVerPerfil(true)}>Perfil</button>}
               </div>
-            </section>
+            </>
           )}
 
-          <section className="tarjeta cobro">
-            <div><small>Precio acordado</small><strong>{viaje.precio_final ? pesos(viaje.precio_final) : 'A convenir'}</strong></div>
-            {viaje.gratis
-              ? <div><small>Usted paga</small><strong>{pesos(repartoGratis(viaje, config?.promo).pasajero)}</strong></div>
-              : <div><small>Pago</small><strong>{NOMBRE_PAGO[viaje.pago] ?? 'Efectivo'}</strong></div>}
-          </section>
-
-          <section className="tarjeta ruta-resumen">
-            <div className="ruta-fila"><span className="marca-a" style={{ margin: '0 6px' }} />
-              <span className="opcion-texto"><small>Recogida</small><strong>{viaje.origen.nombre || 'Punto de recogida'}</strong></span></div>
-            <div className="ruta-fila"><span className="marca-b" style={{ margin: '0 6px' }} />
-              <span className="opcion-texto"><small>Destino</small><strong>{viaje.destino.nombre || 'Destino'}</strong></span></div>
-          </section>
+          <div className="pagar-al-llegar">
+            <span>{viaje.gratis ? 'Usted paga' : 'Pague al llegar'}</span>
+            <strong>{viaje.gratis ? pesos(repartoGratis(viaje, config?.promo).pasajero) + ' · gratis' : `${viaje.precio_final ? pesos(viaje.precio_final) : 'A convenir'} · ${NOMBRE_PAGO[viaje.pago] ?? 'Efectivo'}`}</strong>
+          </div>
 
           {viaje.estado === 'aceptado' && !confirmar && (
-            <button className="boton boton-rojo-suave" onClick={() => setConfirmar(true)}><X size={18} /> Cancelar viaje</button>
+            <button className="enlace-rojo" onClick={() => setConfirmar(true)}>Cancelar viaje</button>
           )}
           {confirmar && (
             <section className="tarjeta formulario">

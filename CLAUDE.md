@@ -64,6 +64,14 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
   facturación "BosconiaGo", separada de CMMS). Búsqueda mientras se escribe = Places Autocomplete (New) limitada a la
   caja de Bosconia, con sesión; al escoger, fetchFields(location). 10.000 usos gratis/mes por servicio; PUESTOS (2026-12-08): 300/día en Map loads,
   Autocomplete y GetPlace; presupuesto "Alerta BosconiaGo 1 USD". Las búsquedas se guardan en memoria (yaBuscado) para no repetir. Leaflet/OSM/CARTO/Photon ya no se usan.
+- REDISEÑO aprobado por Carlos (2026-12-08), lienzo Design "BosconiaGo — rediseño de pantallas"
+  (https://claude.ai/artifact/FtQqhQTyh2uuHLksjW6oPn): "Paso N de 3" arriba (paso-chip), UN botón principal amarillo por
+  pantalla, inicio con "Hola, X" + "¿A dónde vas?" (NO "¿A dónde lo llevamos?") y buscador con borde negro, píldora
+  "N conductores conectados", atajos en cuadrícula de 3, oferta en caja negra con −/+, pago en 2×2, ofertas con cabecera
+  negra y botones No / Ver perfil / Aceptar, viaje con barra de 3 etapas y placa grande, conductor con cabecera negra (saldo,
+  Recargar, botón conectar verde/amarillo), viaje del conductor con UN botón que cambia (Ya llegué → X subió: empezar →
+  Llegamos: terminar), registro con barra de 4 pasos con nombres y Atrás/Siguiente. Íconos: moto, MOTOCARRO ENCARPADO
+  (cabina cubierta), carro. Estilos al final de estilos.css ("Rediseño").
 - Pin de recogida = círculo negro; destino = pin amarillo con cuadro negro; ruta = línea negra curva.
 
 ## Pantallas

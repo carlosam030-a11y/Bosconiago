@@ -17,15 +17,17 @@ export function IconoMoto({ tamano = 32 }: Props) {
   );
 }
 
+// Motocarro encarpado (cabina cubierta, como los mototaxis del pueblo).
 export function IconoMotocarro({ tamano = 32 }: Props) {
   return (
     <svg width={tamano} height={tamano} viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d="M17 31V15a3 3 0 0 1 3-3h17a4 4 0 0 1 4 4v15" />
-      <path d="M17 20h24" />
-      <path d="M17 31H7l4-9h6" />
-      <circle cx="9" cy="34" r="4.5" />
-      <circle cx="35" cy="34" r="4.5" />
-      <path d="M13.5 34h17M39.5 34H43" />
+      <path d="M12 31V16a5 5 0 0 1 5-5h17a6 6 0 0 1 6 6v14" />
+      <path d="M16 16h8v7h-8z" />
+      <path d="M29 16h7v7h-7" />
+      <path d="M40 23l4 2v6h-4" />
+      <path d="M7 31h37" />
+      <circle cx="13" cy="35" r="4" />
+      <circle cx="36" cy="35" r="4" />
     </svg>
   );
 }

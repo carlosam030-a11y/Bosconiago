@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Wallet, Clock, Radio, XCircle, Plus } from 'lucide-react';
+import { Clock, XCircle, Plus } from 'lucide-react';
 import { cambiarEnLinea, comisionDe, leerConfig, leerViaje, movimientosDe, pesos, viajeDelConductor, type Viaje } from '../lib/datos';
-import { Calificar } from '../componentes/Estrellas';
+import { Calificar, Promedio } from '../componentes/Estrellas';
 import { pantallaEncendida } from '../lib/avisos';
 import { useGpsConductor } from '../lib/vivos';
 import { Solicitudes, ViajeConductor } from './ConductorViaje';
@@ -49,9 +49,28 @@ export default function ConductorInicio() {
 
   return (
     <Pantalla>
-      <h1 className="saludo">Hola, {usuario.nombre.split(' ')[0]}</h1>
-
-      <section className="tarjeta"><PerfilConductor conductor={usuario} /></section>
+      <header className="cabecera-conductor">
+        <div className="fila">
+          <span>Hola, <strong>{usuario.nombre.split(' ')[0]}</strong></span>
+          <span className="apagado-claro"><Promedio usuario={usuario} nuevo="Conductor nuevo" /></span>
+        </div>
+        {estado === 'aprobado' && (
+          <>
+            <div className="fila" style={{ alignItems: 'flex-end' }}>
+              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <span className="apagado-claro">Su saldo</span>
+                <strong className={`saldo-grande ${sinSaldo ? 'rojo' : ''}`}>{pesos(saldo)}</strong>
+                <span className="apagado-claro">{sinSaldo ? 'No le alcanza: recargue para recibir carreras' : `Le alcanza para ${carrerasQueAlcanza} ${carrerasQueAlcanza === 1 ? 'carrera' : 'carreras'}`}</span>
+              </div>
+              <button className="boton-recargar" onClick={() => setRecargar(true)}><Plus size={16} /> Recargar</button>
+            </div>
+            <button className={`interruptor ${usuario.en_linea ? 'encendido' : ''}`} onClick={alternar}>
+              <span className="punto-estado" />
+              <span>{usuario.en_linea ? 'Conectado: recibiendo carreras' : 'Toque para conectarse'}</span>
+            </button>
+          </>
+        )}
+      </header>
 
       {estado === 'pendiente' && (
         <section className="tarjeta estado-cuenta">
@@ -69,30 +88,22 @@ export default function ConductorInicio() {
           <p>Comuníquese con el administrador.</p>
         </section>
       )}
+      {estado !== 'aprobado' && <section className="tarjeta"><PerfilConductor conductor={usuario} /></section>}
 
       {estado === 'aprobado' && (
         <>
-          <section className={`tarjeta saldo ${sinSaldo ? 'saldo-vacio' : ''}`}>
-            <div className="saldo-titulo"><Wallet size={18} /> Saldo</div>
-            <div className="saldo-valor">{pesos(saldo)}</div>
-            <div className="saldo-detalle">
-              {sinSaldo ? 'Saldo insuficiente: recargue para recibir viajes' : `Comisión por carrera: ${pesos(comision)} · le alcanza para ${carrerasQueAlcanza} ${carrerasQueAlcanza === 1 ? 'carrera' : 'carreras'}`}
-            </div>
-            <button className="boton boton-acento" onClick={() => setRecargar(true)}><Plus size={18} /> Recargar saldo</button>
-          </section>
           {!sinSaldo && pocoSaldo && <Aviso tipo="alerta">Le quedan {carrerasQueAlcanza} {carrerasQueAlcanza === 1 ? 'carrera' : 'carreras'}. Recargue pronto para no quedarse sin viajes.</Aviso>}
 
-          <button className={`interruptor ${usuario.en_linea ? 'encendido' : ''}`} onClick={alternar}>
-            <Radio size={22} />
-            <span>{usuario.en_linea ? 'Conectado: recibiendo viajes' : 'Desconectado: toque para conectarse'}</span>
-          </button>
           {error && <Aviso tipo="error">{error}</Aviso>}
 
-          <div className="subtitulo">Solicitudes cercanas</div>
+          {usuario.en_linea && <div className="subtitulo">Solicitudes cerca de usted</div>}
           {usuario.en_linea && config
             ? <Solicitudes conductor={usuario} pos={pos} config={config} />
-            : <section className="tarjeta vacio">Conéctese para ver las solicitudes de viaje.</section>}
+            : <section className="tarjeta estado-cuenta"><strong>Está desconectado</strong><p>Toque el botón amarillo de arriba para empezar a recibir carreras. Cada viaje le descuenta {pesos(comision)} de su saldo al empezar.</p></section>}
           {usuario.en_linea && !pos && <Aviso tipo="alerta">Active el GPS del celular para ver las solicitudes más cercanas y para que los pasajeros lo vean en el mapa.</Aviso>}
+
+          <div className="subtitulo">Su perfil (así lo ven los pasajeros)</div>
+          <section className="tarjeta"><PerfilConductor conductor={usuario} /></section>
 
           <MisRecargas conductorId={usuario.id} />
 

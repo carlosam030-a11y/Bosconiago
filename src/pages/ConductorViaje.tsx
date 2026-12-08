@@ -1,6 +1,6 @@
 // Lo que ve el conductor: solicitudes cercanas (aceptar el precio o proponer otro) y el viaje que está haciendo.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Banknote, Clock, Gift, MessageCircle, Minus, Navigation, Phone, Plus, Users, X } from 'lucide-react';
+import { Banknote, Clock, Gift, MessageCircle, Minus, Navigation, Phone, Plus, Users } from 'lucide-react';
 import {
   comisionDe, enviarOferta, escucharMiOferta, escucharSolicitudes, iniciarViaje, marcarLlegada, NOMBRE_PAGO, pesos,
   retirarOferta, SERVICIO, soltarViaje, terminarViaje, VIGENCIA_OFERTA_MS,
@@ -144,6 +144,17 @@ export function ViajeConductor({ viaje, conductor, pos, config }: { viaje: Viaje
   const destino = useMemo(() => ({ lat: viaje.destino.lat, lng: viaje.destino.lng }), [viaje.destino.lat, viaje.destino.lng]);
   const vehiculos = useMemo(() => (pos && conductor.vehiculo ? [{ id: 'yo', ...pos, tipo: conductor.vehiculo.tipo, destacado: true }] : []), [pos, conductor.vehiculo]);
 
+  const nombre = viaje.pasajero_nombre.split(' ')[0];
+  const cobrar = viaje.gratis ? repartoGratis(viaje, config.promo).pasajero : precio;
+  const paso = enCurso
+    ? { etiqueta: `3 · LLEVE A ${nombre.toUpperCase()}`, titulo: `Rumbo a ${viaje.destino.nombre || 'su destino'}`, boton: 'Llegamos: terminar viaje',
+        nota: cobrar ? `Cobre ${pesos(cobrar)} en ${(NOMBRE_PAGO[viaje.pago] ?? 'efectivo').toLowerCase()}` : 'Carrera gratis: no le cobre al pasajero', accion: () => terminarViaje(viaje) }
+    : viaje.llego
+      ? { etiqueta: '2 · ESPERE QUE SUBA', titulo: `${nombre} ya sabe que usted llegó`, boton: `${nombre} subió: empezar viaje`,
+          nota: `Al empezar se descuentan ${pesos(comision)} de su saldo`, accion: () => iniciarViaje(viaje, conductor) }
+      : { etiqueta: `1 · VAYA POR ${nombre.toUpperCase()}`, titulo: `Recoja a ${nombre}`, boton: 'Ya llegué al punto',
+          nota: `Le avisamos a ${nombre} con un sonido`, accion: () => marcarLlegada(viaje) };
+
   // Suena al quedar asignado.
   useEffect(() => { sonar('llego'); }, []);
 
@@ -158,49 +169,36 @@ export function ViajeConductor({ viaje, conductor, pos, config }: { viaje: Viaje
       <Mapa origen={enCurso ? null : origen} destino={destino} vehiculos={vehiculos} alto="40dvh" relleno={{ abajo: 20 }} />
       <div className="hoja">
         <main className="contenido">
-          <section className="estado-viaje">
-            <small>{enCurso ? 'En viaje' : viaje.llego ? 'Usted llegó al punto' : 'Vaya a recoger al pasajero'}</small>
-            <h2>{enCurso ? `Lleve a ${viaje.pasajero_nombre.split(' ')[0]} a su destino` : viaje.llego ? `Espere a ${viaje.pasajero_nombre.split(' ')[0]}` : `${viaje.pasajero_nombre.split(' ')[0]} lo espera`}</h2>
-            {km != null && <span className="apagado">{textoMetros(km)}{!viaje.llego || enCurso ? ` · unos ${minutosLlegada(km)} min` : ''}</span>}
+          <section className="caja-estado">
+            <small>{paso.etiqueta}</small>
+            <h2>{paso.titulo}</h2>
+            {km != null && <span>{textoMetros(km)}{!viaje.llego || enCurso ? ` · unos ${minutosLlegada(km)} min` : ''}</span>}
           </section>
 
-          <section className="tarjeta ruta-resumen">
-            <div className="ruta-fila"><span className="marca-a" style={{ margin: '0 6px' }} />
-              <span className="opcion-texto"><small>Recogida{viaje.origen.referencia ? ' · ' + viaje.origen.referencia : ''}</small><strong>{viaje.origen.nombre || 'Punto en el mapa'}</strong></span></div>
-            <div className="ruta-fila"><span className="marca-b" style={{ margin: '0 6px' }} />
-              <span className="opcion-texto"><small>Destino</small><strong>{viaje.destino.nombre || 'Punto en el mapa'}</strong></span></div>
-          </section>
+          <div className="ruta-simple">
+            <div className="ruta-linea"><span className="marca-a" /><span><strong>{viaje.origen.nombre || 'Punto en el mapa'}</strong>{viaje.origen.referencia ? ` · ${viaje.origen.referencia}` : ''}</span></div>
+            <div className="ruta-linea"><span className="marca-b" /><strong>{viaje.destino.nombre || 'Punto en el mapa'}</strong></div>
+          </div>
 
-          <section className="tarjeta cobro">
-            <div><small>Cobrar al pasajero</small><strong>{viaje.gratis ? pesos(repartoGratis(viaje, config.promo).pasajero) : precio ? pesos(precio) : 'A convenir'}</strong></div>
-            <div><small>Pago</small><strong>{NOMBRE_PAGO[viaje.pago] ?? 'Efectivo'}</strong></div>
-            {SERVICIO[viaje.tipo_vehiculo] === 'viaje' && <div><small>Pasajeros</small><strong>{viaje.pasajeros ?? 1}</strong></div>}
-          </section>
+          <div className="botones-2 cobro-2">
+            <div><small>Cobrar a {nombre}</small><strong>{viaje.gratis ? pesos(repartoGratis(viaje, config.promo).pasajero) : precio ? pesos(precio) : 'A convenir'}</strong></div>
+            <div><small>{SERVICIO[viaje.tipo_vehiculo] === 'viaje' ? `${viaje.pasajeros ?? 1} pasajero(s) · paga en` : 'Le paga en'}</small><strong>{NOMBRE_PAGO[viaje.pago] ?? 'Efectivo'}</strong></div>
+          </div>
           {viaje.gratis && <Aviso tipo="ok">{textoGratisConductor(viaje, config.promo)} El administrador se comunica con usted para pagarle.</Aviso>}
           {viaje.nota && <Aviso>“{viaje.nota}”</Aviso>}
 
-          <div className="contacto">
+          <div className="botones-3">
             <a className="boton boton-gris" href={enlaceLlamar(viaje.pasajero_telefono)}><Phone size={18} /> Llamar</a>
             <a className="boton boton-gris" href={enlaceWhatsapp(viaje.pasajero_telefono, 'Hola, soy su conductor de BosconiaGo.')} target="_blank" rel="noreferrer"><MessageCircle size={18} /> WhatsApp</a>
-            <a className="boton boton-gris" href={enlaceRuta(objetivo)} target="_blank" rel="noreferrer"><Navigation size={18} /> Ruta</a>
+            <a className="boton boton-principal" href={enlaceRuta(objetivo)} target="_blank" rel="noreferrer"><Navigation size={18} /> Ver ruta</a>
           </div>
 
           {error && <Aviso tipo="error">{error}</Aviso>}
 
-          {viaje.estado === 'aceptado' && !viaje.llego && (
-            <button className="boton boton-principal" disabled={ocupado} onClick={() => void hacer(() => marcarLlegada(viaje))}>Ya llegué al punto</button>
-          )}
-          {viaje.estado === 'aceptado' && (
-            <button className={`boton ${viaje.llego ? 'boton-acento' : 'boton-secundario'}`} disabled={ocupado} onClick={() => void hacer(() => iniciarViaje(viaje, conductor))}>
-              El pasajero subió: empezar viaje
-            </button>
-          )}
-          {viaje.estado === 'aceptado' && <small className="apagado centrado">Al empezar se descuenta la comisión de {pesos(comision)} de su saldo.</small>}
-          {enCurso && (
-            <button className="boton boton-acento" disabled={ocupado} onClick={() => void hacer(() => terminarViaje(viaje))}>Llegamos: terminar viaje</button>
-          )}
+          <button className="boton boton-acento boton-grande" disabled={ocupado} onClick={() => void hacer(paso.accion)}>{paso.boton}</button>
+          <small className="apagado centrado">{paso.nota}</small>
           {viaje.estado === 'aceptado' && !confirmarSoltar && (
-            <button className="boton boton-rojo-suave" onClick={() => setConfirmarSoltar(true)}><X size={18} /> No puedo ir</button>
+            <button className="enlace-rojo" onClick={() => setConfirmarSoltar(true)}>No puedo ir</button>
           )}
           {confirmarSoltar && (
             <section className="tarjeta formulario">

@@ -123,13 +123,18 @@ export default function Registro() {
             <button type="button" className={rol === 'conductor' ? 'activo' : ''} onClick={() => setRol('conductor')}>Quiero conducir</button>
           </div>
         )}
-        {total > 1 && <div className="pasos" aria-label={`Paso ${paso} de ${total}`}>{Array.from({ length: total }, (_, i) => <span key={i} className={i < paso ? 'hecho' : ''} />)}</div>}
+        {total > 1 && (
+          <div className="pasos-nombres" aria-label={`Paso ${paso} de ${total}`}>
+            {['Sus datos', 'Vehículo', 'Fotos', 'Perfil'].map((n, i) => <span key={n} className={`${i < paso ? 'hecho' : ''} ${i === paso - 1 ? 'actual' : ''}`}>{n}</span>)}
+          </div>
+        )}
 
         {paso === 1 && (
           <>
             <div className="paso-titulo">
-              <h1>{rol === 'conductor' ? 'Sus datos' : 'Sus datos'}</h1>
-              <p>{rol === 'conductor' ? 'Paso 1 de 4. Los usamos para verificar quién es usted.' : 'Con su celular y una clave de 4 números entra a pedir viajes.'}</p>
+              {rol === 'conductor' && <small className="apagado"><strong>Paso 1 de 4</strong></small>}
+              <h1>{rol === 'conductor' ? '¿Quién es usted?' : 'Sus datos'}</h1>
+              <p>{rol === 'conductor' ? 'Con estos datos verificamos su identidad. Nadie más los ve.' : 'Con su celular y una clave de 4 números entra a pedir viajes.'}</p>
             </div>
             <label className="campo"><span>Nombre y apellido</span>
               <div className="campo-con-icono"><User size={18} /><input {...campo('nombre')} autoComplete="name" /></div>
@@ -179,7 +184,7 @@ export default function Registro() {
 
         {paso === 2 && (
           <>
-            <div className="paso-titulo"><h1>Su vehículo</h1><p>Paso 2 de 4. El pasajero verá el vehículo y la placa para saber cuál es.</p></div>
+            <div className="paso-titulo"><small className="apagado"><strong>Paso 2 de 4</strong></small><h1>Su vehículo</h1><p>El pasajero verá la foto y la placa para reconocerlo.</p></div>
             <div className="selector-vehiculo">
               {TIPOS.map((t) => (
                 <button type="button" key={t} className={tipo === t ? 'activo' : ''} onClick={() => setTipo(t)}>
@@ -204,7 +209,7 @@ export default function Registro() {
 
         {paso === 3 && (
           <>
-            <div className="paso-titulo"><h1>Documentos</h1><p>Paso 3 de 4. Su foto la verá el pasajero. Los documentos los revisa el administrador.</p></div>
+            <div className="paso-titulo"><small className="apagado"><strong>Paso 3 de 4</strong></small><h1>Su cara y su cédula</h1><p>La foto de su cara se toma en este momento con la cámara. Los documentos los revisa el administrador.</p></div>
             <div className="fotos-grid">
               <CampoFoto etiqueta="Foto suya (de frente)" obligatoria redonda camara="user" soloCamara {...foto('perfil')} />
               <CampoFoto etiqueta="Cédula por delante" obligatoria camara="environment" {...foto('cedula')} />
@@ -229,7 +234,7 @@ export default function Registro() {
 
         {paso === 4 && (
           <>
-            <div className="paso-titulo"><h1>Su perfil</h1><p>Paso 4 de 4. Cuéntele al pasajero quién es usted. Así se siente seguro al escogerlo.</p></div>
+            <div className="paso-titulo"><small className="apagado"><strong>Paso 4 de 4</strong></small><h1>Cuéntele al pasajero quién es</h1><p>Una frase corta. Así se siente seguro al escogerlo.</p></div>
             <label className="campo"><span>Sobre mí</span>
               <textarea rows={4} maxLength={240} {...campo('descripcion')} placeholder="Ej: Soy padre de familia, cristiano, responsable. Llevo 6 años manejando moto en Bosconia." />
               <small>{d.descripcion.length}/240</small>
@@ -246,9 +251,12 @@ export default function Registro() {
         )}
 
         {error && <Aviso tipo="error">{error}</Aviso>}
-        <button className="boton boton-principal" disabled={enviando}>
-          {enviando ? 'Creando…' : paso < total ? 'Siguiente' : 'Crear cuenta'}
-        </button>
+        <div className={paso > 1 ? 'botones-registro' : ''}>
+          {paso > 1 && <button type="button" className="boton boton-gris boton-grande" onClick={() => { setPaso(paso - 1); setError(''); window.scrollTo(0, 0); }}>Atrás</button>}
+          <button className="boton boton-principal boton-grande" disabled={enviando}>
+            {enviando ? 'Creando…' : paso < total ? 'Siguiente' : rol === 'conductor' ? 'Enviar para revisión' : 'Crear cuenta'}
+          </button>
+        </div>
       </form>
     </div>
   );
