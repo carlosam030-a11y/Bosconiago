@@ -1,9 +1,9 @@
 // Lista de resultados mientras la persona escribe a dónde va (se usa abajo en el inicio y en el buscador).
 // Orden: lugares cargados por el administrador (sin señal también), luego el mapa de internet dentro de Bosconia.
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Clock, MapPin, Navigation, Signpost } from 'lucide-react';
+import { Clock, MapPin, Navigation } from 'lucide-react';
 import { leerRecientes, listarLugares, type CategoriaLugar, type Punto } from '../lib/datos';
-import { buscarEnInternet, filtrarLugares, NOMBRE_CATEGORIA, PUEBLOS_CERCANOS, ubicarResultado, type ResultadoInternet } from '../lib/lugares';
+import { buscarEnInternet, filtrarLugares, NOMBRE_CATEGORIA, ubicarResultado, type ResultadoInternet } from '../lib/lugares';
 import { useDatos, useSesion } from '../lib/sesion';
 import { IconoCategoria } from './Iconos';
 
@@ -14,11 +14,10 @@ interface Props {
   alEscoger: (p: Punto) => void;
   alFijarMapa: () => void;
   extraArriba?: React.ReactNode;
-  ampliado?: boolean; // destino: también pueblos cercanos
-  alSugerir?: (texto: string) => void;
+  ampliado?: boolean; // destino: también se aceptan los pueblos cercanos (sin mostrarlos como atajos)
 }
 
-export default function ResultadosLugar({ texto, categoria = null, verRecientes = true, alEscoger, alFijarMapa, extraArriba, ampliado = false, alSugerir }: Props) {
+export default function ResultadosLugar({ texto, categoria = null, verRecientes = true, alEscoger, alFijarMapa, extraArriba, ampliado = false }: Props) {
   const { usuario } = useSesion();
   const lugares = useDatos(listarLugares) ?? [];
   const recientes = useMemo(() => (usuario ? leerRecientes(usuario.id) : []), [usuario]);
@@ -75,18 +74,9 @@ export default function ResultadosLugar({ texto, categoria = null, verRecientes 
         </>
       )}
 
-      {ampliado && alSugerir && !buscar && !categoria && (
-        <>
-          <div className="lista-titulo">Viajes a pueblos cercanos</div>
-          {PUEBLOS_CERCANOS.map((p) => (
-            <Fila key={p} icono={<Signpost size={18} />} titulo={p} detalle="Toque para buscar el sitio exacto" alTocar={() => alSugerir(p + ' ')} />
-          ))}
-        </>
-      )}
-
       {!categoria && enInternet.length > 0 && (
         <>
-          <div className="lista-titulo">{ampliado ? 'Resultados en Bosconia y alrededores' : 'Resultados en Bosconia'}</div>
+          <div className="lista-titulo">Resultados</div>
           {enInternet.map((r) => (
             <Fila key={r.prediccion.placeId} icono={<MapPin size={18} />} titulo={ubicando === r.nombre ? 'Ubicando…' : r.nombre} detalle={r.detalle}
               alTocar={() => void escogerDeGoogle(r)} />
@@ -95,7 +85,7 @@ export default function ResultadosLugar({ texto, categoria = null, verRecientes 
       )}
 
       {buscar.length >= 2 && locales.length === 0 && enInternet.length === 0 && (
-        <div className="lista-vacia">{buscando ? 'Buscando en Bosconia…' : fallo ? 'No se pudo buscar en este momento (revise la señal). Ubíquelo en el mapa:' : `No encontramos “${buscar}”. Ubíquelo en el mapa:`}</div>
+        <div className="lista-vacia">{buscando ? 'Buscando…' : fallo ? 'No se pudo buscar en este momento (revise la señal). Ubíquelo en el mapa:' : `No encontramos “${buscar}”. Ubíquelo en el mapa:`}</div>
       )}
       <Fila icono={<Navigation size={18} />} titulo="Fijar en el mapa" detalle="Mueva el mapa hasta el punto exacto" alTocar={alFijarMapa} />
     </div>

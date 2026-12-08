@@ -245,6 +245,7 @@ input, textarea, select { font: inherit; color: inherit; }
 .fila-lugar:active { background: var(--gris); }
 .fila-lugar .opcion-texto strong { font-size: .97rem; }
 .fila-lugar .opcion-texto small { white-space: nowrap; }
+.fila-lugar .opcion-texto small:empty { display: none; }
 .lista-vacia { padding: 18px 16px; color: var(--texto-suave); font-size: .9rem; line-height: 1.5; }
 
 /* ---------- Confirmar viaje ---------- */

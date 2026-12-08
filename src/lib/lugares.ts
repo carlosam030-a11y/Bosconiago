@@ -33,8 +33,8 @@ export const LUGARES_SUGERIDOS: { nombre: string; categoria: CategoriaLugar }[] 
   { nombre: 'Bomba de gasolina', categoria: 'comercio' },
 ];
 
-// Pueblos cercanos a los que se puede viajar desde Bosconia (atajos en el inicio; se buscan en Google al tocarlos).
-export const PUEBLOS_CERCANOS = ['El Copey', 'Pueblo Nuevo', 'La Loma', 'Caracolí'];
+// Los destinos se aceptan hasta los pueblos cercanos (El Copey, Pueblo Nuevo, La Loma, Caracolí), pero no se muestran
+// como atajos (Carlos 2026-12-08): la persona solo escribe a dónde va.
 
 // Quita tildes y mayúsculas para que "hospital" encuentre "Hospital San José" y "plaza" encuentre "Pláza".
 export function normalizar(t: string): string {
@@ -84,7 +84,8 @@ export async function buscarEnInternet(texto: string, senal?: AbortSignal, ampli
     .filter((p): p is google.maps.places.PlacePrediction => !!p)
     .map((p) => ({
       nombre: p.mainText?.text ?? p.text.text,
-      detalle: (p.secondaryText?.text ?? '').replace(/, Colombia$/, '') || 'Bosconia',
+      // Sin "Bosconia, Cesar, Colombia": ya se sabe que es aquí. Si es otro pueblo, sí queda el nombre del pueblo.
+      detalle: (p.secondaryText?.text ?? '').replace(/,?\s*Colombia$/i, '').replace(/,?\s*Cesar$/i, '').replace(/,?\s*Bosconia$/i, '').trim(),
       prediccion: p,
     }));
 }

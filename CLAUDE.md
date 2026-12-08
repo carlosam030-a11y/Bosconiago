@@ -60,7 +60,7 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
   Sugeridos para ubicar: mercado, el cruce, plaza, hospital, terminal, iglesia, alcaldía, policía, registraduría, bomba.
 - Zona de servicio (`src/lib/geo.ts`): la RECOGIDA siempre dentro de 6 km del centro de Bosconia (9.9711, -73.8882).
   El DESTINO puede ser Bosconia o pueblos cercanos hasta 55 km (Carlos 2026-12-08: El Copey, Pueblo Nuevo, La Loma,
-  Caracolí = PUEBLOS_CERCANOS en lugares.ts, atajos que buscan en Google). Distancia = línea recta × 1,3 (dentro del
+  Caracolí); NO se muestran como atajos ni se dice "Bosconia" en los resultados: solo se escribe a dónde va. Distancia = línea recta × 1,3 (dentro del
   pueblo) o × 1,2 (hacia otro pueblo); no hay servicio de rutas. Precio sugerido = arranque + por_km × km,
   redondeado a $500, mínimo la tarifa mínima. Tarifas por vehículo en Ajustes del administrador (config.tarifas).
 - Colección futura `viajes`: pasajero_id/nombre/telefono, tipo_vehiculo, origen/destino {lat,lng,referencia},

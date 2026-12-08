@@ -5,13 +5,12 @@
 // 4) Confirmar: vehículo, precio ofrecido (regateo), referencia y nota para el conductor.
 // 5) Esperando: buscando conductor, subir la oferta o cancelar.
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Banknote, ChevronRight, Clock, Crosshair, Minus, Package, Plus, Search, Signpost, X } from 'lucide-react';
+import { ArrowLeft, Banknote, ChevronRight, Clock, Crosshair, Minus, Package, Plus, Search, X } from 'lucide-react';
 import {
   cambiarOferta, cancelarViaje, guardarReciente, leerConfig, leerRecientes, listarLugares, NOMBRE_VEHICULO, pedirViaje, pesos, viajeActivoDe,
   type Punto, type TipoVehiculo, type Viaje,
 } from '../lib/datos';
 import { BOSCONIA, dentroDeBosconia, destinoPermitido, distanciaPorCalleKm, precioSugerido, textoDistancia, type LatLng } from '../lib/geo';
-import { PUEBLOS_CERCANOS } from '../lib/lugares';
 import { useDatos, useSesion } from '../lib/sesion';
 import { IconoCategoria, IconoVehiculo } from '../componentes/Iconos';
 import { Aviso, Barra } from '../componentes/Comunes';
@@ -145,7 +144,7 @@ function PedirViaje() {
           </div>
 
           {escribiendo ? (
-            <ResultadosLugar texto={texto} ampliado alSugerir={setTexto}
+            <ResultadosLugar texto={texto} ampliado
               alEscoger={(d) => { setDestino(d); setTexto(''); setEnfocado(false); irConfirmar(origen, d); }}
               alFijarMapa={() => { setEnfocado(false); setTexto(''); fijarEnMapa('destino'); }} />
           ) : (
@@ -153,11 +152,6 @@ function PedirViaje() {
               {recientes.slice(0, 3).map((r) => (
                 <button key={'r' + r.nombre} className="atajo" onClick={() => { const d = { ...r, referencia: '' }; setDestino(d); irConfirmar(origen, d); }}>
                   <span className="icono-lugar"><Clock size={15} /></span><span>{r.nombre}</span>
-                </button>
-              ))}
-              {PUEBLOS_CERCANOS.map((p) => (
-                <button key={'p' + p} className="atajo" onClick={() => { setTexto(p + ' '); setEnfocado(true); }}>
-                  <span className="icono-lugar"><Signpost size={15} /></span><span>{p}</span>
                 </button>
               ))}
               {atajos.map((l) => (
