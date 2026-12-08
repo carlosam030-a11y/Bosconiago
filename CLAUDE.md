@@ -16,6 +16,11 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
 - `npm run dev` para probar, `npm run build` para compilar. Antes de cada commit: `npm run build` sin errores.
 - Todo se guarda directo en `main`.
 
+## Firebase
+- Proyecto `bosconiago` (cuenta de la esposa de Carlos; Carlos es Propietario). Totalmente aparte del proyecto de la
+  empresa `cmms-equipo-menor`: nunca mezclar datos ni llaves. `.firebaserc` y `firebase.json` (Hosting, carpeta dist).
+- Dirección: https://bosconiago.web.app (cuando Carlos conecte GitHub con `firebase init hosting:github` desde su PC).
+
 ## Datos — `src/lib/datos.ts`
 - HOY no hay Firebase (Carlos va a crear una cuenta de Firebase nueva para esta app). Todo se guarda en el teléfono
   (localStorage "bosconiago:datos"). Cuando exista Firebase, SOLO se reemplaza datos.ts; las pantallas no cambian.
