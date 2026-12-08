@@ -121,7 +121,7 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
   admin en "Perfil y documentos" (Revisión automática; "Revisar de nuevo" = pedir_revision true). No aprueba sola.
 
 ## Promociones de lanzamiento (Carlos 2026-12-08) — config.promo, `Fidelidad.tsx`
-- Conductor: al APROBARLO por primera vez se le regalan $2.000 de saldo (bono_conductor), solo a los primeros 50
+- Conductor: al APROBARLO por primera vez se le regalan $1.500 de saldo = 5 carreras (bono_conductor; Carlos lo bajó de $2.000), solo a los primeros 50
   (cupo_bono; contador bonos_dados en config). Movimiento "Regalo de bienvenida (conductor N de 50)". Carlos: 20 carreras era mucho.
 - Pasajero: cada 30 carreras pagadas (carreras_para_gratis) la 31 es GRATIS, vaya donde vaya (tope_gratis 0 = sin tope,
   editable). Cuentan solo terminadas ≥ 500 m y máx. 2/día con el mismo conductor (`calcularAvance`). El pasajero ve
