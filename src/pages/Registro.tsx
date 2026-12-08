@@ -6,7 +6,8 @@ import { ArrowLeft, Lock, Phone, User, IdCard, House, MapPin, Users, ChevronDown
 import { registrar, NOMBRE_VEHICULO, type FotosConductor, type TipoVehiculo, type Usuario } from '../lib/datos';
 import { useSesion } from '../lib/sesion';
 import { IconoVehiculo } from '../componentes/Iconos';
-import { Aviso } from '../componentes/Comunes';
+import PoliticaDatos, { VERSION_POLITICA } from '../componentes/PoliticaDatos';
+import { Aviso, Ventana } from '../componentes/Comunes';
 import CampoFoto from '../componentes/CampoFoto';
 import PerfilConductor from '../componentes/PerfilConductor';
 
@@ -39,6 +40,8 @@ export default function Registro() {
   const campo = (k: keyof typeof d) => ({ value: d[k], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setD({ ...d, [k]: e.target.value }) });
   const foto = (k: keyof FotosConductor) => ({ valor: fotos[k], alCambiar: (v: string) => setFotos({ ...fotos, [k]: v }) });
   const total = rol === 'conductor' ? 4 : 1;
+  const [acepto, setAcepto] = useState(false);
+  const [verPolitica, setVerPolitica] = useState(false);
 
   // Revisa lo de cada paso antes de seguir.
   function revisar(): string {
@@ -71,10 +74,11 @@ export default function Registro() {
     setError(problema);
     if (problema) return;
     if (paso < total) { setPaso(paso + 1); window.scrollTo(0, 0); return; }
+    if (!acepto) { setError('Para crear la cuenta debe autorizar el tratamiento de sus datos personales.'); return; }
     setEnviando(true);
     try {
       await registrar({
-        nombre: d.nombre, telefono: d.telefono, pin: d.pin, rol,
+        nombre: d.nombre, telefono: d.telefono, pin: d.pin, rol, autorizacion: VERSION_POLITICA,
         vehiculo: rol === 'conductor' ? { tipo, placa: d.placa, marca: d.marca, modelo: d.modelo, color: d.color } : undefined,
         perfil: rol === 'conductor' ? {
           cedula: d.cedula, direccion: d.direccion, descripcion: d.descripcion, fotos: fotos as FotosConductor, vencimientos: venc,
@@ -250,6 +254,20 @@ export default function Registro() {
           </>
         )}
 
+        {paso === total && (
+          <label className="casilla-autorizo">
+            <input type="checkbox" checked={acepto} onChange={(e) => setAcepto(e.target.checked)} />
+            <span>Autorizo a BosconiaGo a tratar mis datos personales según la{' '}
+              <button type="button" className="enlace" style={{ border: 0, background: 'none', padding: 0, font: 'inherit', textDecoration: 'underline' }} onClick={() => setVerPolitica(true)}>política de datos</button>
+              {' '}(Ley 1581 de 2012).</span>
+          </label>
+        )}
+        {verPolitica && (
+          <Ventana titulo="Política de datos personales" alCerrar={() => setVerPolitica(false)}>
+            <PoliticaDatos />
+            <button type="button" className="boton boton-principal" onClick={() => { setAcepto(true); setVerPolitica(false); }}>Entendido, autorizo</button>
+          </Ventana>
+        )}
         {error && <Aviso tipo="error">{error}</Aviso>}
         <div className={`botones-registro ${paso > 1 ? '' : 'solo'}`}>
           {paso > 1 && <button type="button" className="boton boton-gris boton-grande" onClick={() => { setPaso(paso - 1); setError(''); window.scrollTo(0, 0); }}>Atrás</button>}

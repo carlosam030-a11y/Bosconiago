@@ -210,7 +210,7 @@ export interface Viaje {
   id: string;
   pasajero_id: string;
   pasajero_nombre: string;
-  pasajero_telefono: string;
+  pasajero_telefono?: string; // solo cuando ya hay conductor asignado
   tipo_vehiculo: TipoVehiculo;
   origen: Punto;
   destino: Punto;
@@ -284,7 +284,7 @@ export const VIGENCIA_OFERTA_MS = 3 * 60 * 1000;
 import { initializeApp } from 'firebase/app';
 import { alcanzaMoto, RADIO_DESTINOS_KM } from './geo';
 import {
-  createUserWithEmailAndPassword, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User,
+  createUserWithEmailAndPassword, EmailAuthProvider, getAuth, onAuthStateChanged, reauthenticateWithCredential, updatePassword, signInWithEmailAndPassword, signOut, type User,
 } from 'firebase/auth';
 import {
   addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, initializeFirestore, onSnapshot, persistentLocalCache,
@@ -304,7 +304,8 @@ const auth = getAuth(app);
 const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 
 const correo = (tel: string) => `${limpiarTelefono(tel)}@bosconiago.app`;
-const clave = (pin: string) => `bgo-${pin}`;
+// Clave de 4 números para todos; el administrador puede tener una clave LARGA (se usa tal cual).
+const clave = (pin: string) => (/^\d{4}$/.test(pin) ? `bgo-${pin}` : pin);
 
 // ---------- Datos en vivo (se actualizan solos) ----------
 
@@ -351,8 +352,20 @@ onAuthStateChanged(auth, async (user) => {
   nuevoListo();
   try { vivo.esAdmin = (await getDoc(doc(db, 'admins', user.uid))).exists(); } catch { vivo.esAdmin = false; }
 
+  // El celular va aparte (colección `telefonos`): solo lo ven el dueño y el administrador (Carlos 2026-12-08, seguridad).
+  let miTelefono = '';
+  quitarEscuchas.push(onSnapshot(doc(db, 'telefonos', user.uid), (s) => {
+    miTelefono = String(s.data()?.telefono ?? '');
+    if (vivo.usuario && miTelefono) { vivo.usuario = { ...vivo.usuario, telefono: miTelefono }; avisar(); }
+  }, () => undefined));
   quitarEscuchas.push(onSnapshot(doc(db, 'usuarios', user.uid), (s) => {
     vivo.usuario = s.exists() ? conId<Usuario>(s) : null;
+    if (vivo.usuario) {
+      const publico = vivo.usuario.telefono;
+      vivo.usuario.telefono = miTelefono || publico || user.email?.split('@')[0] || '';
+      // Cuentas viejas: el celular estaba en el perfil público. Se pasa a `telefonos` y se borra de ahí.
+      if (publico) void moverTelefono(user.uid, publico);
+    }
     if (vivo.usuario && vivo.esAdmin) vivo.usuario.rol = 'admin';
     marcarListo();
     avisar();
@@ -375,12 +388,45 @@ onAuthStateChanged(auth, async (user) => {
     avisar();
   }, () => undefined));
   if (vivo.esAdmin) {
+    let telefonos = new Map<string, string>();
+    let crudos: Usuario[] = [];
+    const juntar = () => { vivo.usuarios = crudos.map((u) => ({ ...u, telefono: telefonos.get(u.id) || u.telefono || '' })); avisar(); };
+    quitarEscuchas.push(onSnapshot(collection(db, 'telefonos'), (s) => {
+      telefonos = new Map(s.docs.map((d) => [d.id, String(d.data().telefono ?? '')]));
+      juntar();
+    }, () => undefined));
     quitarEscuchas.push(onSnapshot(collection(db, 'usuarios'), (s) => {
-      vivo.usuarios = s.docs.map((d) => conId<Usuario>(d));
-      avisar();
+      crudos = s.docs.map((d) => conId<Usuario>(d));
+      // El administrador también pasa los celulares viejos que estén en el perfil público.
+      crudos.filter((u) => u.telefono).forEach((u) => void moverTelefono(u.id, u.telefono));
+      juntar();
     }, () => undefined));
   }
 });
+
+// El perfil público se guarda SIN el celular (va en `telefonos`).
+function sinTelefono<T extends { telefono?: string }>(u: T): Omit<T, 'telefono'> {
+  const { telefono: _t, ...resto } = u;
+  return resto;
+}
+
+// Administrador: cambiar a una clave larga (mínimo 10 caracteres, con letras y números).
+export async function cambiarClaveLarga(actual: string, nueva: string) {
+  const u = auth.currentUser;
+  if (!u?.email) throw new Error('Inicie sesión de nuevo.');
+  if (nueva.length < 10 || !/[a-zA-Z]/.test(nueva) || !/\d/.test(nueva)) throw new Error('La clave nueva debe tener mínimo 10 caracteres, con letras y números.');
+  try {
+    await reauthenticateWithCredential(u, EmailAuthProvider.credential(u.email, clave(actual)));
+    await updatePassword(u, nueva);
+  } catch (e) { throw mensajeError(e); }
+}
+
+async function moverTelefono(uid: string, telefono: string) {
+  try {
+    await setDoc(doc(db, 'telefonos', uid), { telefono: limpiarTelefono(telefono) }, { merge: true });
+    await updateDoc(doc(db, 'usuarios', uid), { telefono: deleteField() });
+  } catch { /* se intenta otra vez la próxima vez */ }
+}
 
 // ---------- Sesión ----------
 
@@ -413,6 +459,7 @@ export function limpiarTelefono(t: string): string {
 }
 
 export interface DatosRegistro {
+  autorizacion?: string; // versión de la política de datos que aceptó (Ley 1581)
   nombre: string;
   telefono: string;
   pin: string;
@@ -426,7 +473,11 @@ export async function registrar(d: DatosRegistro): Promise<void> {
   if (tel.length !== 10) throw new Error('El celular debe tener 10 números.');
   if (!/^\d{4}$/.test(d.pin)) throw new Error('La clave debe ser de 4 números.');
   if (d.nombre.trim().length < 3) throw new Error('Escriba su nombre completo.');
-  const u: Omit<Usuario, 'id'> = { nombre: d.nombre.trim(), telefono: tel, rol: d.rol, creado: Date.now() };
+  if (!d.autorizacion) throw new Error('Debe autorizar el tratamiento de sus datos personales.');
+  const u: Omit<Usuario, 'id'> & { autorizacion_datos?: { version: string; fecha: number } } = {
+    nombre: d.nombre.trim(), telefono: tel, rol: d.rol, creado: Date.now(),
+    autorizacion_datos: { version: d.autorizacion, fecha: Date.now() },
+  };
   let privado: Record<string, unknown> | null = null;
   if (d.rol === 'conductor') {
     if (!d.vehiculo || d.vehiculo.placa.trim().length < 5) throw new Error('Escriba la placa del vehículo.');
@@ -460,6 +511,7 @@ export async function registrar(d: DatosRegistro): Promise<void> {
   try {
     const { user } = await createUserWithEmailAndPassword(auth, correo(tel), clave(d.pin));
     creado = user;
+    await setDoc(doc(db, 'telefonos', user.uid), { telefono: tel });
     if (privado && u.vehiculo) {
       // Una cédula y una placa solo se registran una vez (si ya existen, Firebase no deja crearlas de nuevo).
       const cedula = String(privado.cedula);
@@ -469,10 +521,10 @@ export async function registrar(d: DatosRegistro): Promise<void> {
         await deleteDoc(doc(db, 'registros_unicos', 'cedula_' + cedula)).catch(() => undefined);
         throw new Error('Esa placa ya está registrada por otro conductor. Hable con el administrador.');
       }
-      await setDoc(doc(db, 'usuarios', user.uid), limpiar(u));
+      await setDoc(doc(db, 'usuarios', user.uid), limpiar(sinTelefono(u)));
       await setDoc(doc(db, 'usuarios_privado', user.uid), limpiar(privado)); // al crearse, la IA revisa las fotos
     } else {
-      await setDoc(doc(db, 'usuarios', user.uid), limpiar(u));
+      await setDoc(doc(db, 'usuarios', user.uid), limpiar(sinTelefono(u)));
     }
   } catch (e) {
     // Si algo falló después de crear la cuenta, se borra para que pueda intentar de nuevo con el mismo celular.
@@ -703,7 +755,7 @@ export async function pedirViaje(pasajero: Usuario, d: DatosViaje): Promise<void
   const gratis = d.gratis ? (await avanceGratisDe(pasajero.id)).tocaGratis : false;
   try {
     await addDoc(collection(db, 'viajes'), limpiar({
-      pasajero_id: pasajero.id, pasajero_nombre: pasajero.nombre, pasajero_telefono: pasajero.telefono,
+      pasajero_id: pasajero.id, pasajero_nombre: pasajero.nombre, // el celular se pasa solo al escoger conductor
       ...d, gratis: gratis || undefined, estado: 'buscando', creado: Date.now(),
     }));
   } catch (e) { throw mensajeError(e); }
@@ -836,6 +888,7 @@ export async function escogerOferta(v: Viaje, o: Oferta) {
       if (!so.exists()) throw new Error('El conductor retiró su oferta.');
       t.update(ref, {
         estado: 'aceptado', conductor_id: o.conductor_id, precio_final: so.data().precio, aceptado: Date.now(),
+        pasajero_telefono: vivo.usuario?.telefono ?? '',
         conductor: { nombre: o.nombre, telefono: o.telefono, tipo: o.tipo, placa: o.placa, marca: o.marca, color: o.color },
       });
     });
@@ -886,7 +939,7 @@ export async function soltarViaje(v: Viaje, conductorId: string) {
   try {
     await updateDoc(doc(db, 'viajes', v.id), {
       estado: 'buscando', conductor_id: deleteField(), conductor: deleteField(), precio_final: deleteField(),
-      aceptado: deleteField(), llego: deleteField(),
+      aceptado: deleteField(), llego: deleteField(), pasajero_telefono: deleteField(),
     });
     await deleteDoc(doc(db, 'viajes', v.id, 'ofertas', conductorId)).catch(() => undefined);
   } catch (e) { throw mensajeError(e); }

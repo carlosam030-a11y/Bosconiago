@@ -588,3 +588,6 @@ input, textarea, select { font: inherit; color: inherit; }
 .selector-modo button { min-height: 44px; border: 0; border-radius: 11px; background: transparent; font-weight: 800; font-size: .92rem; color: var(--texto-suave); display: flex; align-items: center; justify-content: center; gap: 8px; }
 .selector-modo button.activo { background: var(--tinta); color: var(--acento); }
 .etiqueta-domicilio { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; background: var(--tinta); color: var(--acento); border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: .76rem; }
+.politica { display: flex; flex-direction: column; gap: 10px; font-size: .88rem; line-height: 1.5; max-height: 60dvh; overflow-y: auto; }
+.casilla-autorizo { display: flex; gap: 10px; align-items: flex-start; font-size: .86rem; line-height: 1.4; }
+.casilla-autorizo input { width: 22px; height: 22px; flex: none; margin-top: 1px; accent-color: var(--tinta); }

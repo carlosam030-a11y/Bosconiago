@@ -10,6 +10,7 @@ export default function Ingreso() {
   const { refrescar } = useSesion();
   const [telefono, setTelefono] = useState('');
   const [pin, setPin] = useState('');
+  const [larga, setLarga] = useState(false); // el administrador entra con clave larga
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
 
@@ -56,13 +57,19 @@ export default function Ingreso() {
           </div>
         </label>
         <label className="campo">
-          <span>Clave de 4 números</span>
+          <span>{larga ? 'Clave' : 'Clave de 4 números'}</span>
           <div className="campo-con-icono">
             <Lock size={18} />
-            <input type="password" inputMode="numeric" maxLength={4} placeholder="••••" value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} required />
+            {larga
+              ? <input type="password" autoComplete="current-password" value={pin} onChange={(e) => setPin(e.target.value)} required />
+              : <input type="password" inputMode="numeric" maxLength={4} placeholder="••••" value={pin}
+                  onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} required />}
           </div>
         </label>
+        <button type="button" className="enlace-suave" style={{ border: 0, background: 'none', fontSize: '.82rem', alignSelf: 'flex-start', padding: 0 }}
+          onClick={() => { setLarga(!larga); setPin(''); }}>
+          {larga ? 'Entrar con clave de 4 números' : 'Administrador: entrar con clave larga'}
+        </button>
         {error && <Aviso tipo="error">{error}</Aviso>}
         <button className="boton boton-principal" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
         <Link to="/registro" className="boton boton-secundario">Crear cuenta</Link>

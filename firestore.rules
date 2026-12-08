@@ -28,18 +28,28 @@ service cloud.firestore {
     // Perfil público. El usuario no puede cambiarse el rol, el estado ni el saldo.
     match /usuarios/{uid} {
       allow read: if conSesion();
-      allow create: if conSesion() && request.auth.uid == uid
+      // El perfil público NO lleva el celular (va en /telefonos, que solo ven el dueño y el administrador).
+      allow create: if conSesion() && request.auth.uid == uid && !('telefono' in request.resource.data)
         && (request.resource.data.rol == 'pasajero'
           || (request.resource.data.rol == 'conductor' && request.resource.data.estado_conductor == 'pendiente'
               && request.resource.data.saldo == 0 && request.resource.data.en_linea == false));
       allow update: if esAdmin()
         || (conSesion() && request.auth.uid == uid
-            && soloCambia(['en_linea', 'nombre', 'perfil', 'ubicacion', 'saldo'])
+            && soloCambia(['en_linea', 'nombre', 'perfil', 'ubicacion', 'saldo', 'telefono'])
+            // El celular solo se puede quitar del perfil público (se pasa a /telefonos), nunca poner o cambiar.
+            && (!('telefono' in request.resource.data) || request.resource.data.telefono == resource.data.get('telefono', ''))
             // El conductor solo puede BAJAR su saldo (comisión al iniciar un viaje), nunca subirlo.
             && request.resource.data.get('saldo', 0) <= resource.data.get('saldo', 0)
             && (request.resource.data.get('en_linea', false) != true
                 || (resource.data.estado_conductor == 'aprobado' && resource.data.saldo >= comisionPara(resource.data.get('vehiculo', {}).get('tipo', 'moto')))));
       allow delete: if esAdmin();
+    }
+
+    // Celular de cada usuario: solo el dueño y el administrador.
+    match /telefonos/{uid} {
+      allow read: if esAdmin() || (conSesion() && request.auth.uid == uid);
+      allow write: if esAdmin() || (conSesion() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['telefono']) && request.resource.data.telefono is string);
     }
 
     // Cédula, dirección y documentos: solo el dueño y el administrador.
@@ -106,8 +116,12 @@ service cloud.firestore {
       function nuevo() { return request.resource.data; }
       function estrellasValidas(c) { return c.estrellas is int && c.estrellas >= 1 && c.estrellas <= 5; }
       function yo() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
-      allow read: if conSesion();
+      // Un viaje lo ven: el pasajero, su conductor, el administrador y, mientras busca, los conductores aprobados.
+      allow read: if esAdmin() || (conSesion() && (resource.data.pasajero_id == request.auth.uid
+        || resource.data.get('conductor_id', '') == request.auth.uid
+        || (resource.data.estado == 'buscando' && yo().get('estado_conductor', '') == 'aprobado')));
       allow create: if conSesion() && nuevo().pasajero_id == request.auth.uid && nuevo().estado == 'buscando'
+        && !('pasajero_telefono' in nuevo())
         && (nuevo().tipo_vehiculo == 'carro' || nuevo().precio_ofrecido >= minimaPara(nuevo().tipo_vehiculo));
       allow update: if esAdmin()
         // Pasajero: subir/bajar la oferta o cancelar mientras busca; cancelar antes de que empiece.
@@ -119,14 +133,14 @@ service cloud.firestore {
         // Pasajero escoge una oferta: el precio tiene que ser el de la oferta de ese conductor.
         || (conSesion() && viaje().pasajero_id == request.auth.uid && viaje().estado == 'buscando'
             && nuevo().estado == 'aceptado'
-            && soloCambia(['estado', 'conductor_id', 'conductor', 'precio_final', 'aceptado'])
+            && soloCambia(['estado', 'conductor_id', 'conductor', 'precio_final', 'aceptado', 'pasajero_telefono'])
             && exists(/databases/$(database)/documents/viajes/$(id)/ofertas/$(nuevo().conductor_id))
             && nuevo().precio_final == get(/databases/$(database)/documents/viajes/$(id)/ofertas/$(nuevo().conductor_id)).data.precio)
         // Conductor asignado: llegó, soltar el viaje (vuelve a buscar), iniciar (con comisión) y terminar.
         || (conSesion() && viaje().get('conductor_id', '') == request.auth.uid && (
               (viaje().estado == 'aceptado' && soloCambia(['llego']))
               || (viaje().estado == 'aceptado' && nuevo().estado == 'buscando'
-                  && soloCambia(['estado', 'conductor_id', 'conductor', 'precio_final', 'aceptado', 'llego']))
+                  && soloCambia(['estado', 'conductor_id', 'conductor', 'precio_final', 'aceptado', 'llego', 'pasajero_telefono']))
               || (viaje().estado == 'aceptado' && nuevo().estado == 'en_curso'
                   && soloCambia(['estado', 'iniciado', 'comision'])
                   && nuevo().comision == comisionPara(viaje().tipo_vehiculo)
@@ -143,7 +157,9 @@ service cloud.firestore {
 
       // Ofertas de los conductores (una por conductor; el id es el del conductor).
       match /ofertas/{cid} {
-        allow read: if conSesion();
+        // La oferta (con el celular del conductor) solo la ven ese conductor y el pasajero del viaje.
+        allow read: if esAdmin() || (conSesion() && (request.auth.uid == cid
+          || get(/databases/$(database)/documents/viajes/$(id)).data.pasajero_id == request.auth.uid));
         allow create, update: if conSesion() && request.auth.uid == cid
           && get(/databases/$(database)/documents/viajes/$(id)).data.estado == 'buscando'
           && yo().get('estado_conductor', '') == 'aprobado' && yo().get('en_linea', false) == true

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Users, Bike, Settings, Check, X, Plus, Phone, IdCard, MapPinned, Wallet, Gift } from 'lucide-react';
 import {
-  cambiarEstadoConductor, conDocumentos, escucharGratis, escucharRecargasPendientes, guardarConfig, marcarGratisPagada, PROMO_INICIAL, RECARGA_AUTO_INICIAL, leerConfig, listarUsuarios, NOMBRE_VEHICULO, pesos, recargarSaldo,
+  cambiarClaveLarga, cambiarEstadoConductor, conDocumentos, escucharGratis, escucharRecargasPendientes, guardarConfig, marcarGratisPagada, PROMO_INICIAL, RECARGA_AUTO_INICIAL, leerConfig, listarUsuarios, NOMBRE_VEHICULO, pesos, recargarSaldo,
   type Config, type EstadoConductor, type Promo, type Tarifa, type TipoVehiculo, type Usuario, type Viaje,
 } from '../lib/datos';
 import { repartoGratis } from '../componentes/Fidelidad';
@@ -386,6 +386,40 @@ function Ajustes() {
 
       {mensaje && <Aviso tipo={mensaje.tipo}>{mensaje.texto}</Aviso>}
       <button className="boton boton-principal" disabled={!borrador} onClick={() => void guardar()}>Guardar ajustes</button>
+
+      <ClaveAdministrador />
+    </>
+  );
+}
+
+// Seguridad: la cuenta del administrador ve todo, por eso debe tener una clave larga (no solo 4 números).
+function ClaveAdministrador() {
+  const [actual, setActual] = useState('');
+  const [nueva, setNueva] = useState('');
+  const [repetir, setRepetir] = useState('');
+  const [msg, setMsg] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  async function cambiar() {
+    setMsg(null);
+    if (nueva !== repetir) { setMsg({ tipo: 'error', texto: 'Las dos claves nuevas no son iguales.' }); return; }
+    setEnviando(true);
+    try {
+      await cambiarClaveLarga(actual, nueva);
+      setMsg({ tipo: 'ok', texto: 'Listo. Desde ahora entre con "Administrador: entrar con clave larga" y esta clave nueva. Anótela en un lugar seguro.' });
+      setActual(''); setNueva(''); setRepetir('');
+    } catch (e) { setMsg({ tipo: 'error', texto: (e as Error).message }); } finally { setEnviando(false); }
+  }
+  return (
+    <>
+      <div className="subtitulo">Seguridad de su cuenta</div>
+      <section className="tarjeta formulario">
+        <p className="apagado">Su cuenta ve cédulas, saldos y celulares de todos. Póngale una clave larga: mínimo 10 caracteres, con letras y números. No la comparta.</p>
+        <label className="campo"><span>Clave actual</span><input type="password" value={actual} onChange={(e) => setActual(e.target.value)} autoComplete="current-password" /></label>
+        <label className="campo"><span>Clave nueva</span><input type="password" value={nueva} onChange={(e) => setNueva(e.target.value)} autoComplete="new-password" /></label>
+        <label className="campo"><span>Repita la clave nueva</span><input type="password" value={repetir} onChange={(e) => setRepetir(e.target.value)} autoComplete="new-password" /></label>
+        {msg && <Aviso tipo={msg.tipo}>{msg.texto}</Aviso>}
+        <button className="boton boton-secundario" disabled={enviando || !actual || !nueva} onClick={() => void cambiar()}>{enviando ? 'Cambiando…' : 'Cambiar mi clave'}</button>
+      </section>
     </>
   );
 }

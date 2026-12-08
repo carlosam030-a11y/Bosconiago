@@ -160,6 +160,17 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
   bendiga tu día. Que Dios te bendiga en cada carrera y guarde a tu familia." + un versículo cortico distinto cada día
   (Reina-Valera 1909, dominio público). El administrador no lo ve.
 
+## Seguridad de datos (Carlos 2026-12-08)
+- CELULAR fuera del perfil público: colección `telefonos/{uid}` {telefono} (solo dueño y admin). usuarios NO lleva telefono
+  (regla); cuentas viejas se migran solas (`moverTelefono` al abrir la app y cuando el admin carga usuarios). vivo.usuario y
+  vivo.usuarios juntan el celular. El viaje se crea SIN pasajero_telefono; el pasajero lo agrega al escoger oferta y se borra
+  si el conductor suelta el viaje. Viajes: los leen pasajero, su conductor, admin y, mientras "buscando", conductores
+  aprobados. Ofertas (con celular del conductor): solo ese conductor y el pasajero.
+- Admin puede tener CLAVE LARGA (Ajustes → Seguridad de su cuenta, `cambiarClaveLarga`, mín. 10 con letras y números);
+  en Ingreso "Administrador: entrar con clave larga". `clave()` usa "bgo-" solo si son 4 números.
+- Registro: casilla obligatoria de autorización de datos (Ley 1581 de 2012) con `PoliticaDatos.tsx` (VERSION_POLITICA);
+  se guarda usuarios.autorizacion_datos {version, fecha}. Texto para revisar con abogado.
+
 ## Orden de trabajo acordado
 1. Base (hecho). 2. Pasajero: mapa, origen y destino, ofrecer precio (hecho).
 3. Conductor: solicitudes cercanas, aceptar o contraofertar, iniciar y terminar viaje (descuenta comisión) (hecho 2026-12-08).

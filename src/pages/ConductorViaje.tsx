@@ -207,8 +207,8 @@ export function ViajeConductor({ viaje, conductor, pos, config }: { viaje: Viaje
           )}
 
           <div className="botones-3">
-            <a className="boton boton-gris" href={enlaceLlamar(viaje.pasajero_telefono)}><Phone size={18} /> Llamar</a>
-            <a className="boton boton-gris" href={enlaceWhatsapp(viaje.pasajero_telefono, 'Hola, soy su conductor de BosconiaGo.')} target="_blank" rel="noreferrer"><MessageCircle size={18} /> WhatsApp</a>
+            <a className="boton boton-gris" href={enlaceLlamar(viaje.pasajero_telefono ?? '')}><Phone size={18} /> Llamar</a>
+            <a className="boton boton-gris" href={enlaceWhatsapp(viaje.pasajero_telefono ?? '', 'Hola, soy su conductor de BosconiaGo.')} target="_blank" rel="noreferrer"><MessageCircle size={18} /> WhatsApp</a>
             <a className="boton boton-principal" href={enlaceRuta(objetivo)} target="_blank" rel="noreferrer"><Navigation size={18} /> Ver ruta</a>
           </div>
 
