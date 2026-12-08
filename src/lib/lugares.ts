@@ -1,7 +1,7 @@
 // Búsqueda de lugares: primero los sitios que cargó el administrador (funcionan sin señal),
 // después los resultados de Google Maps, solo dentro de Bosconia.
 import type { CategoriaLugar, Lugar } from './datos';
-import { BOSCONIA, RADIO_SERVICIO_KM, dentroDeBosconia } from './geo';
+import { BOSCONIA, RADIO_DESTINOS_KM, RADIO_SERVICIO_KM, dentroDeBosconia, destinoPermitido } from './geo';
 import { cargarGoogle } from './google';
 
 export const CATEGORIAS: { id: CategoriaLugar; nombre: string }[] = [
@@ -33,6 +33,9 @@ export const LUGARES_SUGERIDOS: { nombre: string; categoria: CategoriaLugar }[] 
   { nombre: 'Bomba de gasolina', categoria: 'comercio' },
 ];
 
+// Pueblos cercanos a los que se puede viajar desde Bosconia (atajos en el inicio; se buscan en Google al tocarlos).
+export const PUEBLOS_CERCANOS = ['El Copey', 'Pueblo Nuevo', 'La Loma', 'Caracolí'];
+
 // Quita tildes y mayúsculas para que "hospital" encuentre "Hospital San José" y "plaza" encuentre "Pláza".
 export function normalizar(t: string): string {
   return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9#ñ\s-]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -54,9 +57,9 @@ export interface ResultadoInternet {
 }
 
 // Caja alrededor de Bosconia para que el buscador no traiga sitios de otros pueblos.
-function cajaBosconia(): google.maps.LatLngBoundsLiteral {
-  const dLat = RADIO_SERVICIO_KM / 111;
-  const dLng = RADIO_SERVICIO_KM / (111 * Math.cos((BOSCONIA.lat * Math.PI) / 180));
+function cajaBosconia(km = RADIO_SERVICIO_KM): google.maps.LatLngBoundsLiteral {
+  const dLat = km / 111;
+  const dLng = km / (111 * Math.cos((BOSCONIA.lat * Math.PI) / 180));
   return { west: BOSCONIA.lng - dLng, south: BOSCONIA.lat - dLat, east: BOSCONIA.lng + dLng, north: BOSCONIA.lat + dLat };
 }
 
@@ -64,14 +67,15 @@ function cajaBosconia(): google.maps.LatLngBoundsLiteral {
 let sesion: google.maps.places.AutocompleteSessionToken | null = null;
 
 // Búsqueda de Google mientras se escribe (iglesias, tiendas, direcciones de Bosconia).
-export async function buscarEnInternet(texto: string, senal?: AbortSignal): Promise<ResultadoInternet[]> {
+// ampliado = buscar también en los pueblos cercanos (para el destino del viaje).
+export async function buscarEnInternet(texto: string, senal?: AbortSignal, ampliado = false): Promise<ResultadoInternet[]> {
   const q = texto.trim();
   if (q.length < 3) return [];
   await cargarGoogle();
   const { AutocompleteSuggestion, AutocompleteSessionToken } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary;
   sesion ??= new AutocompleteSessionToken();
   const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
-    input: q, sessionToken: sesion, locationRestriction: cajaBosconia(), origin: BOSCONIA,
+    input: q, sessionToken: sesion, locationRestriction: cajaBosconia(ampliado ? RADIO_DESTINOS_KM : RADIO_SERVICIO_KM), origin: BOSCONIA,
     language: 'es', region: 'co', includedRegionCodes: ['co'],
   });
   if (senal?.aborted) return [];
@@ -86,13 +90,13 @@ export async function buscarEnInternet(texto: string, senal?: AbortSignal): Prom
 }
 
 // Al escoger un resultado de Google se pide dónde queda exactamente.
-export async function ubicarResultado(r: ResultadoInternet): Promise<{ lat: number; lng: number; nombre: string; direccion?: string } | null> {
+export async function ubicarResultado(r: ResultadoInternet, ampliado = false): Promise<{ lat: number; lng: number; nombre: string; direccion?: string } | null> {
   const lugar = r.prediccion.toPlace();
   await lugar.fetchFields({ fields: ['location', 'displayName', 'formattedAddress'] });
   sesion = null; // la sesión termina al escoger
   const loc = lugar.location;
   if (!loc) return null;
   const p = { lat: loc.lat(), lng: loc.lng() };
-  if (!dentroDeBosconia(p)) return null;
+  if (!(ampliado ? destinoPermitido(p) : dentroDeBosconia(p))) return null;
   return { ...p, nombre: lugar.displayName || r.nombre, direccion: lugar.formattedAddress ?? undefined };
 }

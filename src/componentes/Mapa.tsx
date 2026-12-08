@@ -60,7 +60,7 @@ export default function Mapa({ origen, destino, alTocar, fijar, alMover, centro,
       const { Map, Circle } = (await google.maps.importLibrary('maps')) as google.maps.MapsLibrary;
       const inicio = centro ?? origen ?? BOSCONIA;
       const m = new Map(caja.current, {
-        center: inicio, zoom: 16, minZoom: 13, maxZoom: 20,
+        center: inicio, zoom: 16, minZoom: 9, maxZoom: 20,
         disableDefaultUI: true, zoomControl: false, clickableIcons: false, gestureHandling: 'greedy',
         styles: ESTILO, backgroundColor: '#f2f1ec',
       });

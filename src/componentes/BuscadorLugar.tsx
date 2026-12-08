@@ -80,6 +80,7 @@ export default function BuscadorLugar({ campoInicial, origen, destino, gps, alLi
 
       <div className="buscador-lista">
         <ResultadosLugar texto={buscandoTexto} categoria={categoria} verRecientes={campo === 'destino'}
+          ampliado={campo === 'destino'} alSugerir={(t) => escribir(campo, t)}
           alEscoger={escoger} alFijarMapa={() => alFijarMapa(campo)}
           extraArriba={campo === 'origen' && gps && !buscandoTexto ? (
             <Fila icono={<Crosshair size={18} />} titulo="Mi ubicación actual" detalle="Según el GPS del teléfono"

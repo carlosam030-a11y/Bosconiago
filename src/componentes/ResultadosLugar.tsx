@@ -1,9 +1,9 @@
 // Lista de resultados mientras la persona escribe a dónde va (se usa abajo en el inicio y en el buscador).
 // Orden: lugares cargados por el administrador (sin señal también), luego el mapa de internet dentro de Bosconia.
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Clock, MapPin, Navigation } from 'lucide-react';
+import { Clock, MapPin, Navigation, Signpost } from 'lucide-react';
 import { leerRecientes, listarLugares, type CategoriaLugar, type Punto } from '../lib/datos';
-import { buscarEnInternet, filtrarLugares, NOMBRE_CATEGORIA, ubicarResultado, type ResultadoInternet } from '../lib/lugares';
+import { buscarEnInternet, filtrarLugares, NOMBRE_CATEGORIA, PUEBLOS_CERCANOS, ubicarResultado, type ResultadoInternet } from '../lib/lugares';
 import { useDatos, useSesion } from '../lib/sesion';
 import { IconoCategoria } from './Iconos';
 
@@ -14,9 +14,11 @@ interface Props {
   alEscoger: (p: Punto) => void;
   alFijarMapa: () => void;
   extraArriba?: React.ReactNode;
+  ampliado?: boolean; // destino: también pueblos cercanos
+  alSugerir?: (texto: string) => void;
 }
 
-export default function ResultadosLugar({ texto, categoria = null, verRecientes = true, alEscoger, alFijarMapa, extraArriba }: Props) {
+export default function ResultadosLugar({ texto, categoria = null, verRecientes = true, alEscoger, alFijarMapa, extraArriba, ampliado = false, alSugerir }: Props) {
   const { usuario } = useSesion();
   const lugares = useDatos(listarLugares) ?? [];
   const recientes = useMemo(() => (usuario ? leerRecientes(usuario.id) : []), [usuario]);
@@ -29,7 +31,7 @@ export default function ResultadosLugar({ texto, categoria = null, verRecientes 
   async function escogerDeGoogle(r: ResultadoInternet) {
     setUbicando(r.nombre);
     try {
-      const p = await ubicarResultado(r);
+      const p = await ubicarResultado(r, ampliado);
       if (p) alEscoger({ lat: p.lat, lng: p.lng, nombre: p.nombre, referencia: '' });
       else setFallo(true);
     } catch { setFallo(true); } finally { setUbicando(''); }
@@ -43,13 +45,13 @@ export default function ResultadosLugar({ texto, categoria = null, verRecientes 
     const control = new AbortController();
     const t = setTimeout(() => {
       setBuscando(true);
-      buscarEnInternet(buscar, control.signal)
+      buscarEnInternet(buscar, control.signal, ampliado)
         .then((r) => { if (!control.signal.aborted) setEnInternet(r); })
         .catch(() => { if (!control.signal.aborted) setFallo(true); })
         .finally(() => { if (!control.signal.aborted) setBuscando(false); });
     }, 450);
     return () => { clearTimeout(t); control.abort(); };
-  }, [buscar]);
+  }, [buscar, ampliado]);
 
   const locales = filtrarLugares(lugares, buscar, categoria);
   const mostrarRecientes = verRecientes && !buscar && !categoria && recientes.length > 0;
@@ -73,9 +75,18 @@ export default function ResultadosLugar({ texto, categoria = null, verRecientes 
         </>
       )}
 
+      {ampliado && alSugerir && !buscar && !categoria && (
+        <>
+          <div className="lista-titulo">Viajes a pueblos cercanos</div>
+          {PUEBLOS_CERCANOS.map((p) => (
+            <Fila key={p} icono={<Signpost size={18} />} titulo={p} detalle="Toque para buscar el sitio exacto" alTocar={() => alSugerir(p + ' ')} />
+          ))}
+        </>
+      )}
+
       {!categoria && enInternet.length > 0 && (
         <>
-          <div className="lista-titulo">Resultados en Bosconia</div>
+          <div className="lista-titulo">{ampliado ? 'Resultados en Bosconia y alrededores' : 'Resultados en Bosconia'}</div>
           {enInternet.map((r) => (
             <Fila key={r.prediccion.placeId} icono={<MapPin size={18} />} titulo={ubicando === r.nombre ? 'Ubicando…' : r.nombre} detalle={r.detalle}
               alTocar={() => void escogerDeGoogle(r)} />

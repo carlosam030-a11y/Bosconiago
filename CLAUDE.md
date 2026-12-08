@@ -57,8 +57,10 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
 - Lugares (`lugares` + pestaña Lugares del admin, `AdminLugares.tsx`): nombre, categoría (mercado, salud, plaza,
   transporte, colegios, iglesias, oficinas públicas, comercio, barrios, otros), dirección y punto en el mapa.
   Sugeridos para ubicar: mercado, el cruce, plaza, hospital, terminal, iglesia, alcaldía, policía, registraduría, bomba.
-- Zona de servicio (`src/lib/geo.ts`): círculo de 6 km alrededor del centro de Bosconia (9.9711, -73.8882); fuera no se
-  puede marcar. Distancia = línea recta × 1,3 (no hay servicio de rutas). Precio sugerido = arranque + por_km × km,
+- Zona de servicio (`src/lib/geo.ts`): la RECOGIDA siempre dentro de 6 km del centro de Bosconia (9.9711, -73.8882).
+  El DESTINO puede ser Bosconia o pueblos cercanos hasta 55 km (Carlos 2026-12-08: El Copey, Pueblo Nuevo, La Loma,
+  Caracolí = PUEBLOS_CERCANOS en lugares.ts, atajos que buscan en Google). Distancia = línea recta × 1,3 (dentro del
+  pueblo) o × 1,2 (hacia otro pueblo); no hay servicio de rutas. Precio sugerido = arranque + por_km × km,
   redondeado a $500, mínimo la tarifa mínima. Tarifas por vehículo en Ajustes del administrador (config.tarifas).
 - Colección futura `viajes`: pasajero_id/nombre/telefono, tipo_vehiculo, origen/destino {lat,lng,referencia},
   distancia_km, precio_sugerido, precio_ofrecido, pago "efectivo", estado buscando|aceptado|en_curso|terminado|cancelado,

@@ -19,12 +19,21 @@ export function distanciaKm(a: LatLng, b: LatLng): number {
 }
 
 // Por las calles siempre se anda más que en línea recta: se suma un 30 %.
+// En carretera, hacia otro pueblo, la vía es más derecha: se suma un 20 %.
 export function distanciaPorCalleKm(a: LatLng, b: LatLng): number {
-  return distanciaKm(a, b) * 1.3;
+  const recta = distanciaKm(a, b);
+  return recta * (recta > RADIO_SERVICIO_KM ? 1.2 : 1.3);
 }
 
 export function dentroDeBosconia(p: LatLng): boolean {
   return distanciaKm(BOSCONIA, p) <= RADIO_SERVICIO_KM;
+}
+
+// Los viajes SALEN de Bosconia, pero pueden ir a pueblos cercanos (El Copey, Pueblo Nuevo, La Loma, Caracolí…).
+export const RADIO_DESTINOS_KM = 55;
+
+export function destinoPermitido(p: LatLng): boolean {
+  return distanciaKm(BOSCONIA, p) <= RADIO_DESTINOS_KM;
 }
 
 // Precio sugerido redondeado a $500, nunca menor que la mínima.
