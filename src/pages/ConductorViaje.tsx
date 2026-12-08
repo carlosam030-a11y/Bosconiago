@@ -64,7 +64,9 @@ function TarjetaSolicitud({ viaje, km, conductor, config }: { viaje: Viaje; km: 
   const ahora = useAhora(1000);
   const pasajero = useUsuario(viaje.pasajero_id);
   useEffect(() => escucharMiOferta(viaje.id, conductor.id, setMia), [viaje.id, conductor.id]);
-  useEffect(() => { if (!abierta) setContra(base ? base + 500 : 0); }, [base, abierta]);
+  // Nunca menos: ni menos de lo que ofreció el pasajero ni menos de la tarifa mínima (moto $3.000, motocarro $4.000).
+  const piso = esViaje ? 1000 : Math.max(base, config.tarifas[viaje.tipo_vehiculo]?.minima ?? 0);
+  useEffect(() => { if (!abierta) setContra(base ? Math.max(piso, base + 500) : 0); }, [base, abierta, piso]);
 
   const vigente = mia && ahora - mia.creado < VIGENCIA_OFERTA_MS;
   const queda = mia ? Math.max(0, Math.ceil((VIGENCIA_OFERTA_MS - (ahora - mia.creado)) / 1000)) : 0;
@@ -106,14 +108,14 @@ function TarjetaSolicitud({ viaje, km, conductor, config }: { viaje: Viaje; km: 
       ) : abierta || !base ? (
         <div className="contraoferta">
           <div className="oferta-control">
-            <button aria-label="Bajar 500" disabled={contra - 500 < 1000} onClick={() => setContra(contra - 500)}><Minus size={20} /></button>
+            <button aria-label="Bajar 500" disabled={contra - 500 < piso} onClick={() => setContra(contra - 500)}><Minus size={20} /></button>
             <input inputMode="numeric" value={contra ? contra.toLocaleString('es-CO') : ''} placeholder="Su precio"
               onChange={(e) => setContra(Number(e.target.value.replace(/\D/g, '')) || 0)} />
             <button aria-label="Subir 500" onClick={() => setContra(contra + 500)}><Plus size={20} /></button>
           </div>
           <div className="botones-paso">
             {base > 0 && <button className="boton boton-gris" onClick={() => setAbierta(false)}>Volver</button>}
-            <button className="boton boton-principal" disabled={enviando || contra < 1000} onClick={() => void ofrecer(contra)}>Ofrecer {contra ? pesos(contra) : ''}</button>
+            <button className="boton boton-principal" disabled={enviando || contra < piso} onClick={() => void ofrecer(contra)}>Ofrecer {contra ? pesos(contra) : ''}</button>
           </div>
         </div>
       ) : (

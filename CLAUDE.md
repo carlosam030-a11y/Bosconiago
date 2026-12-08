@@ -96,8 +96,10 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
 - Zona de servicio (`src/lib/geo.ts`): la RECOGIDA siempre dentro de 6 km del centro de Bosconia (9.9711, -73.8882).
   El DESTINO puede ser Bosconia o pueblos cercanos hasta 55 km (Carlos 2026-12-08: El Copey, Pueblo Nuevo, La Loma,
   Caracolí); NO se muestran como atajos ni se dice "Bosconia" en los resultados: solo se escribe a dónde va. Distancia = línea recta × 1,3 (dentro del
-  pueblo) o × 1,2 (hacia otro pueblo); no hay servicio de rutas. Precio sugerido = arranque + por_km × km,
-  redondeado a $500, mínimo la tarifa mínima. Tarifas por vehículo en Ajustes del administrador (config.tarifas).
+  pueblo) o × 1,2 (hacia otro pueblo); no hay servicio de rutas. Precio (Carlos 2026-12-08): DENTRO de Bosconia arranca en la
+  tarifa mínima (moto $3.000, motocarro $4.000) y el pasajero solo puede SUBIR; hacia pueblos cercanos = mínima + por_km × km
+  fuera del pueblo, redondeado a $500. El conductor tampoco puede ofrecer menos de lo que ofreció el pasajero (app + reglas;
+  reglas también exigen precio_ofrecido ≥ minimaPara(tipo)). 'base' ya no se usa. Tarifas por vehículo en Ajustes del administrador (config.tarifas).
 - Colección futura `viajes`: pasajero_id/nombre/telefono, tipo_vehiculo, origen/destino {lat,lng,referencia},
   distancia_km, precio_sugerido, precio_ofrecido, pago (efectivo|nequi|daviplata|transferencia, lo escoge el pasajero
   y lo ve el conductor; Carlos 2026-12-08), estado buscando|aceptado|en_curso|terminado|cancelado,

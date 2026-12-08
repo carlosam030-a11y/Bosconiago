@@ -314,7 +314,7 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
   const gratis = !!avance?.tocaGratis;
   const km = distanciaPorCalleKm(origen, destino);
   const tarifa = config?.tarifas[tipo];
-  const sugerido = tarifa && !esViaje ? precioSugerido(tarifa, km) : 0;
+  const sugerido = tarifa && !esViaje ? precioSugerido(tarifa, km, destino) : 0;
   const precio = oferta ?? sugerido;
   useEffect(() => { setOferta(null); }, [tipo]);
   useEffect(() => { if (!disponible(tipo)) setTipo(llegaMoto ? 'moto' : 'carro'); }, [destino.lat, destino.lng, llegaMoto]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -372,7 +372,7 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
                     <small>{ok ? detalle : SERVICIO[t] === 'viaje' ? 'Solo viajes fuera de Bosconia' : `Solo hasta ${radioMoto} km: para tan lejos, pida carro`}</small>
                     {ok && <small className={cuantos ? 'color-verde' : ''}>{cuantos ? `${cuantos} ${cuantos === 1 ? 'conectado' : 'conectados'}${SERVICIO[t] === 'ciudad' && cerca != null ? ` · el más cerca a ${textoMetros(cerca)}` : ''}` : 'Ninguno conectado ahora'}</small>}
                   </span>
-                  {ok && (SERVICIO[t] === 'viaje' ? <span className="precio precio-convenir">A convenir</span> : tf && <span className="precio">{pesos(precioSugerido(tf, km))}</span>)}
+                  {ok && (SERVICIO[t] === 'viaje' ? <span className="precio precio-convenir">A convenir</span> : tf && <span className="precio">{pesos(precioSugerido(tf, km, destino))}</span>)}
                 </button>
               );
             })}

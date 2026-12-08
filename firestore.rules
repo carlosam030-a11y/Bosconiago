@@ -12,6 +12,13 @@ service cloud.firestore {
       return tipo == 'carro' ? c.get('comision_viaje', 500) : c.get('comision_fija', 300);
     }
 
+    // Tarifa mínima por vehículo (moto $3.000, motocarro $4.000 si no se ha cambiado en Ajustes).
+    function minimaPara(tipo) {
+      let ruta = /databases/$(database)/documents/config/general;
+      let t = exists(ruta) ? get(ruta).data.get('tarifas', {}) : {};
+      return t.get(tipo, {}).get('minima', tipo == 'motocarro' ? 4000 : 3000);
+    }
+
     // Administradores: se crean a mano en la consola.
     match /admins/{uid} {
       allow read: if conSesion() && request.auth.uid == uid;
@@ -97,11 +104,13 @@ service cloud.firestore {
       function estrellasValidas(c) { return c.estrellas is int && c.estrellas >= 1 && c.estrellas <= 5; }
       function yo() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
       allow read: if conSesion();
-      allow create: if conSesion() && nuevo().pasajero_id == request.auth.uid && nuevo().estado == 'buscando';
+      allow create: if conSesion() && nuevo().pasajero_id == request.auth.uid && nuevo().estado == 'buscando'
+        && (nuevo().tipo_vehiculo == 'carro' || nuevo().precio_ofrecido >= minimaPara(nuevo().tipo_vehiculo));
       allow update: if esAdmin()
         // Pasajero: subir/bajar la oferta o cancelar mientras busca; cancelar antes de que empiece.
         || (conSesion() && viaje().pasajero_id == request.auth.uid && viaje().estado == 'buscando'
-            && soloCambia(['precio_ofrecido', 'estado', 'cancelado_por']) && nuevo().estado in ['buscando', 'cancelado'])
+            && soloCambia(['precio_ofrecido', 'estado', 'cancelado_por']) && nuevo().estado in ['buscando', 'cancelado']
+            && (viaje().tipo_vehiculo == 'carro' || nuevo().precio_ofrecido >= minimaPara(viaje().tipo_vehiculo)))
         || (conSesion() && viaje().pasajero_id == request.auth.uid && viaje().estado == 'aceptado'
             && soloCambia(['estado', 'cancelado_por']) && nuevo().estado == 'cancelado')
         // Pasajero escoge una oferta: el precio tiene que ser el de la oferta de ese conductor.
@@ -138,7 +147,9 @@ service cloud.firestore {
           && yo().vehiculo.tipo == get(/databases/$(database)/documents/viajes/$(id)).data.tipo_vehiculo
           && yo().get('saldo', 0) >= comisionPara(yo().vehiculo.tipo)
           && request.resource.data.conductor_id == cid
-          && request.resource.data.precio is number && request.resource.data.precio >= 1000;
+          && request.resource.data.precio is number && request.resource.data.precio >= 1000
+          // Nunca menos de lo que ofreció el pasajero (que ya es como mínimo la tarifa mínima).
+          && request.resource.data.precio >= get(/databases/$(database)/documents/viajes/$(id)).data.precio_ofrecido;
         allow delete: if esAdmin() || (conSesion() && (request.auth.uid == cid
           || get(/databases/$(database)/documents/viajes/$(id)).data.pasajero_id == request.auth.uid));
       }

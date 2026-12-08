@@ -46,10 +46,12 @@ export function alcanzaMoto(p: LatLng, radioKm = RADIO_DESTINOS_KM): boolean {
   return distanciaKm(BOSCONIA, p) <= radioKm;
 }
 
-// Precio sugerido redondeado a $500, nunca menor que la mínima.
-export function precioSugerido(t: Tarifa, km: number): number {
-  const bruto = t.base + t.por_km * km;
-  return Math.max(t.minima, Math.round(bruto / 500) * 500);
+// Precio sugerido (Carlos 2026-12-08): dentro de Bosconia la carrera vale la MÍNIMA (moto $3.000, motocarro $4.000) y el
+// pasajero solo puede subirla. Hacia los pueblos cercanos: mínima + valor por km de lo que pase del pueblo, redondeado a $500.
+export function precioSugerido(t: Tarifa, km: number, destino?: LatLng): number {
+  if (!destino || dentroDeBosconia(destino)) return t.minima;
+  const fuera = Math.max(0, distanciaKm(BOSCONIA, destino) - RADIO_SERVICIO_KM) * 1.2;
+  return Math.max(t.minima, Math.round((t.minima + t.por_km * fuera) / 500) * 500);
 }
 
 export function textoDistancia(km: number): string {

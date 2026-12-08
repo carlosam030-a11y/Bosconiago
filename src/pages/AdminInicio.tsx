@@ -365,22 +365,19 @@ function Ajustes() {
       </section>
 
       <div className="subtitulo">Tarifas para el precio sugerido</div>
-      <p className="apagado nota-tarifas">Moto y motocarro: el pasajero ve un precio sugerido = arranque + valor por km y puede ofrecer más, nunca menos de la mínima. En carro (viajes fuera) no hay tarifa: los conductores proponen el precio.</p>
+      <p className="apagado nota-tarifas">Dentro de Bosconia la carrera arranca en el valor de la carrera (moto $3.000, motocarro $4.000) y el pasajero solo puede subirlo, nunca bajarlo. Hacia los pueblos cercanos se suma el valor por km. En carro no hay tarifa: los conductores proponen el precio.</p>
       {(Object.keys(NOMBRE_VEHICULO) as TipoVehiculo[]).filter((t) => t !== 'carro').map((tipo) => (
         <section key={tipo} className="tarjeta formulario">
           <div className="tarifa-cabeza"><span className="opcion-icono"><IconoVehiculo tipo={tipo} tamano={26} /></span><strong>{NOMBRE_VEHICULO[tipo]}</strong></div>
-          <div className="fila-3">
-            <label className="campo"><span>Arranque</span>
-              <input inputMode="numeric" value={c.tarifas[tipo].base.toLocaleString('es-CO')} onChange={(e) => cambiarTarifa(tipo, 'base', e.target.value)} />
-            </label>
-            <label className="campo"><span>Por km</span>
-              <input inputMode="numeric" value={c.tarifas[tipo].por_km.toLocaleString('es-CO')} onChange={(e) => cambiarTarifa(tipo, 'por_km', e.target.value)} />
-            </label>
-            <label className="campo"><span>Mínima</span>
+          <div className="fila-2">
+            <label className="campo"><span>Carrera en Bosconia</span>
               <input inputMode="numeric" value={c.tarifas[tipo].minima.toLocaleString('es-CO')} onChange={(e) => cambiarTarifa(tipo, 'minima', e.target.value)} />
             </label>
+            <label className="campo"><span>Por km hacia otros pueblos</span>
+              <input inputMode="numeric" value={c.tarifas[tipo].por_km.toLocaleString('es-CO')} onChange={(e) => cambiarTarifa(tipo, 'por_km', e.target.value)} />
+            </label>
           </div>
-          <small className="apagado">Ejemplo, carrera de 2 km: {pesos(Math.max(c.tarifas[tipo].minima, Math.round((c.tarifas[tipo].base + c.tarifas[tipo].por_km * 2) / 500) * 500))}</small>
+          <small className="apagado">Cualquier carrera dentro del pueblo: {pesos(c.tarifas[tipo].minima)}. A un pueblo a 20 km: {pesos(Math.max(c.tarifas[tipo].minima, Math.round((c.tarifas[tipo].minima + c.tarifas[tipo].por_km * 14 * 1.2) / 500) * 500))}.</small>
         </section>
       ))}
 

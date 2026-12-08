@@ -172,8 +172,8 @@ export interface Recarga {
 }
 
 export const TARIFAS_INICIALES: Record<TipoVehiculo, Tarifa> = {
-  moto: { base: 2000, por_km: 1000, minima: 3000 },
-  motocarro: { base: 2500, por_km: 1200, minima: 4000 },
+  moto: { base: 3000, por_km: 1000, minima: 3000 },
+  motocarro: { base: 4000, por_km: 1200, minima: 4000 },
   carro: { base: 4000, por_km: 1800, minima: 6000 },
 };
 
@@ -748,6 +748,10 @@ export async function enviarOferta(v: Viaje, c: Usuario, precio: number, distanc
   if (vivo.viajeConductor) throw new Error('Termine primero el viaje que tiene.');
   if ((c.saldo ?? 0) < comisionDe(vivo.config, c.vehiculo.tipo)) throw new Error('No tiene saldo suficiente. Recargue para ofrecer viajes.');
   if (!Number.isFinite(precio) || precio < 1000) throw new Error('Escriba un precio válido.');
+  if (SERVICIO[v.tipo_vehiculo] === 'ciudad') {
+    const piso = Math.max(v.precio_ofrecido, vivo.config.tarifas[v.tipo_vehiculo].minima);
+    if (precio < piso) throw new Error(`No puede ofrecer menos de ${pesos(piso)}.`);
+  }
   try {
     await setDoc(doc(db, 'viajes', v.id, 'ofertas', c.id), limpiar({
       conductor_id: c.id, nombre: c.nombre, telefono: c.telefono, tipo: c.vehiculo.tipo, placa: c.vehiculo.placa,
