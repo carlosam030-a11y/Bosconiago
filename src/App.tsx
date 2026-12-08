@@ -5,6 +5,7 @@ import Registro from './pages/Registro';
 import PasajeroInicio from './pages/PasajeroInicio';
 import ConductorInicio from './pages/ConductorInicio';
 import AdminInicio from './pages/AdminInicio';
+import Bendicion from './componentes/Bendicion';
 
 export default function App() {
   const { usuario, cargando } = useSesion();
@@ -23,9 +24,12 @@ export default function App() {
   // Cada perfil entra directo a su inicio.
   const inicio = usuario.rol === 'admin' ? <AdminInicio /> : usuario.rol === 'conductor' ? <ConductorInicio /> : <PasajeroInicio />;
   return (
-    <Routes>
-      <Route path="/" element={inicio} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <>
+      <Routes>
+        <Route path="/" element={inicio} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      <Bendicion key={usuario.id} usuarioId={usuario.id} nombre={usuario.nombre} rol={usuario.rol} />
+    </>
   );
 }

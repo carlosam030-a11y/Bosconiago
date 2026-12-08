@@ -128,6 +128,12 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
   "12 de 50 · 24 % · le faltan 38" con barra en el inicio y al terminar. viaje.gratis = true; el conductor lo ve antes de
   aceptar. CARLOS le paga al conductor a mano: Admin → Pasajeros → Carreras gratis (Por pagar / Pagadas, WhatsApp, "Ya le pagué").
 
+## Saludo con bendición (Carlos 2026-12-08) — `src/componentes/Bendicion.tsx`
+- La PRIMERA vez que cada usuario abre la app en el día (localStorage por usuario y fecha de Colombia): "Buenos días/tardes/
+  noches, <nombre>". Pasajero: "¿A dónde vas hoy? Que en este día la presencia de Dios te acompañe…". Conductor: "Que la
+  bendición de Dios te acompañe en cada carrera que hagas, y te guarde a ti y a tu familia". + un versículo corto distinto cada
+  día (Reina-Valera 1909, dominio público). El administrador no lo ve.
+
 ## Orden de trabajo acordado
 1. Base (hecho). 2. Pasajero: mapa, origen y destino, ofrecer precio (hecho).
 3. Conductor: solicitudes cercanas, aceptar o contraofertar, iniciar y terminar viaje (descuenta comisión) (hecho 2026-12-08).
