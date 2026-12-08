@@ -251,7 +251,7 @@ export default function Registro() {
         )}
 
         {error && <Aviso tipo="error">{error}</Aviso>}
-        <div className={paso > 1 ? 'botones-registro' : ''}>
+        <div className={`botones-registro ${paso > 1 ? '' : 'solo'}`}>
           {paso > 1 && <button type="button" className="boton boton-gris boton-grande" onClick={() => { setPaso(paso - 1); setError(''); window.scrollTo(0, 0); }}>Atrás</button>}
           <button className="boton boton-principal boton-grande" disabled={enviando}>
             {enviando ? 'Creando…' : paso < total ? 'Siguiente' : rol === 'conductor' ? 'Enviar para revisión' : 'Crear cuenta'}

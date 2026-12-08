@@ -582,3 +582,4 @@ input, textarea, select { font: inherit; color: inherit; }
 .cobro-2 small { font-size: .75rem; color: var(--texto-suave); }
 .cobro-2 strong { font-size: 1.2rem; font-weight: 800; }
 .botones-3 .boton { font-size: .85rem; gap: 4px; }
+.botones-registro.solo { grid-template-columns: 1fr; }
