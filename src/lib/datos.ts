@@ -114,6 +114,7 @@ export interface Config {
   recarga_auto?: { activa: boolean; max_por_recarga: number; max_por_dia: number };
   modelo_ia?: string; // modelo de Gemini que lee los comprobantes (por defecto gemini-3.8-flash)
   promo?: Promo;
+  radio_moto_km?: number; // hasta dónde llegan moto y motocarro; más lejos solo carro (por defecto 30)
 }
 
 // Promociones de lanzamiento (Carlos 2026-12-08).
@@ -278,6 +279,7 @@ export const VIGENCIA_OFERTA_MS = 3 * 60 * 1000;
 //   movimientos_saldo, config/general, lugares, viajes.
 // =====================================================================================================
 import { initializeApp } from 'firebase/app';
+import { alcanzaMoto, RADIO_DESTINOS_KM } from './geo';
 import {
   createUserWithEmailAndPassword, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User,
 } from 'firebase/auth';
@@ -636,6 +638,7 @@ export async function pedirViaje(pasajero: Usuario, d: DatosViaje): Promise<void
   if (vivo.viajeActivo) throw new Error('Ya tiene un viaje en curso.');
   const minima = vivo.config.tarifas[d.tipo_vehiculo].minima;
   // En carro (viajes fuera) no hay precio estándar: el pasajero puede dejarlo en 0 y los conductores le dicen cuánto cobran.
+  if (SERVICIO[d.tipo_vehiculo] === 'ciudad' && !alcanzaMoto(d.destino, vivo.config.radio_moto_km ?? RADIO_DESTINOS_KM)) throw new Error('Ese destino queda lejos: solo se puede ir en carro.');
   if (SERVICIO[d.tipo_vehiculo] === 'ciudad' && d.precio_ofrecido < minima) throw new Error(`El precio mínimo para ${NOMBRE_VEHICULO[d.tipo_vehiculo].toLowerCase()} es ${pesos(minima)}.`);
   // La carrera gratis se confirma de nuevo aquí (no basta con lo que diga la pantalla).
   const gratis = d.gratis ? (await avanceGratisDe(pasajero.id)).tocaGratis : false;

@@ -1,7 +1,7 @@
 // Búsqueda de lugares: primero los sitios que cargó el administrador (funcionan sin señal),
 // después los resultados de Google Maps, solo dentro de Bosconia.
 import type { CategoriaLugar, Lugar } from './datos';
-import { BOSCONIA, RADIO_VIAJES_CARRO_KM, RADIO_SERVICIO_KM, dentroDeBosconia, destinoPermitido } from './geo';
+import { BOSCONIA, RADIO_DESTINOS_KM, RADIO_VIAJES_CARRO_KM, RADIO_SERVICIO_KM, dentroDeBosconia, destinoPermitido } from './geo';
 import { cargarGoogle } from './google';
 
 export const CATEGORIAS: { id: CategoriaLugar; nombre: string }[] = [
@@ -109,7 +109,7 @@ async function buscarEnGoogle(q: string, senal: AbortSignal | undefined, ampliad
   const vistos = new Set(locales.map((r) => r.prediccion.placeId));
   const cercanos = preds(pueblos.suggestions)
     .filter((p) => !vistos.has(p.placeId) && (p.distanceMeters == null || (p.distanceMeters > radioPueblo && p.distanceMeters <= RADIO_VIAJES_CARRO_KM * 1000)))
-    .map((p) => ({ nombre: p.mainText?.text ?? p.text.text, detalle: (p.distanceMeters ?? 0) > 55000 ? 'Viaje en carro' : 'Pueblo cercano', prediccion: p }));
+    .map((p) => ({ nombre: p.mainText?.text ?? p.text.text, detalle: (p.distanceMeters ?? 0) > RADIO_DESTINOS_KM * 1000 ? 'Viaje en carro' : 'Pueblo cercano', prediccion: p }));
   return [...locales, ...cercanos];
 }
 

@@ -307,6 +307,10 @@ function Ajustes() {
           </label>
         </div>
         <p className="apagado">Se descuenta del saldo del conductor en cada carrera. Un conductor con saldo menor a su comisión no puede conectarse.</p>
+        <label className="campo"><span>Moto y motocarro llegan hasta (km desde Bosconia)</span>
+          <input inputMode="numeric" value={c.radio_moto_km ?? 30} onChange={(e) => { setBorrador({ ...c, radio_moto_km: numero(e.target.value) || 30 }); setMensaje(null); }} />
+        </label>
+        <p className="apagado">Lo que quede más lejos (Valledupar, El Difícil…) solo se puede pedir en carro y solo lo ven los conductores de carro.</p>
       </section>
 
       <div className="subtitulo">Cuenta para recargas (Nequi)</div>

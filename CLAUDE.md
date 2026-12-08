@@ -11,7 +11,9 @@ El dueño y administrador es Carlos. No programa: explícale en español sencill
 - CARRO = solo VIAJES FUERA de Bosconia (Valledupar, Pueblo Nuevo, El Copey, La Loma…, hasta 160 km,
   RADIO_VIAJES_CARRO_KM). Sin precio estándar: el pasajero pide (precio opcional, 0 = "a convenir"), dice cuántos
   viajan (1-4) y cuándo sale ("ahora" o HH:MM); los conductores de carro responden con su precio.
-  Moto/motocarro: destinos en Bosconia y pueblos cercanos (≤ 55 km) con precio sugerido y regateo.
+  Moto/motocarro: destinos en Bosconia y pueblos cercanos hasta 30 km (Carlos 2026-12-08: "más o menos hasta Caracolí";
+  config.radio_moto_km editable en Ajustes, antes 55) con precio sugerido y regateo. Más lejos (Valledupar, El Difícil…):
+  SOLO carro, y solo lo ven los conductores de carro (solicitudes filtradas por tipo + regla de ofertas por tipo).
 - Parte legal: se estructura como las plataformas grandes (DiDi/Uber): viaje = arrendamiento de vehículo con conductor, más entregas.
 - Se lanza con viajes de personas desde el principio (no solo entregas).
 

@@ -11,7 +11,7 @@ import {
   NOMBRE_VEHICULO, pedirViaje, pesos, viajeActivoDe, VIGENCIA_OFERTA_MS,
   type MetodoPago, type Oferta, type Punto, type TipoVehiculo, type UbicacionConductor, type Viaje,
 } from '../lib/datos';
-import { alcanzaMoto, BOSCONIA, dentroDeBosconia, destinoPermitido, distanciaKm, distanciaPorCalleKm, precioSugerido, textoDistancia, type LatLng } from '../lib/geo';
+import { alcanzaMoto, BOSCONIA, RADIO_DESTINOS_KM, dentroDeBosconia, destinoPermitido, distanciaKm, distanciaPorCalleKm, precioSugerido, textoDistancia, type LatLng } from '../lib/geo';
 import { enlaceLlamar, enlaceWhatsapp, sonar } from '../lib/avisos';
 import { minutosLlegada, textoMetros, useAhora, useConductores, useOfertas, useUbicacion, useUsuario } from '../lib/vivos';
 import PerfilConductor from '../componentes/PerfilConductor';
@@ -297,8 +297,10 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
   const config = useDatos(leerConfig);
   // Qué servicios llegan a ese destino: moto/motocarro dentro de Bosconia y pueblos cercanos; carro solo viajes fuera.
   const enElPueblo = dentroDeBosconia(destino);
-  const disponible = (t: TipoVehiculo) => (SERVICIO[t] === 'viaje' ? !enElPueblo : alcanzaMoto(destino));
-  const [tipo, setTipo] = useState<TipoVehiculo>(() => (alcanzaMoto(destino) ? 'moto' : 'carro'));
+  const radioMoto = config?.radio_moto_km ?? RADIO_DESTINOS_KM;
+  const llegaMoto = alcanzaMoto(destino, radioMoto);
+  const disponible = (t: TipoVehiculo) => (SERVICIO[t] === 'viaje' ? !enElPueblo : llegaMoto);
+  const [tipo, setTipo] = useState<TipoVehiculo>(() => (llegaMoto ? 'moto' : 'carro'));
   const [oferta, setOferta] = useState<number | null>(null);
   const [pasajeros, setPasajeros] = useState(1);
   const [salida, setSalida] = useState('ahora');
@@ -315,7 +317,7 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
   const sugerido = tarifa && !esViaje ? precioSugerido(tarifa, km) : 0;
   const precio = oferta ?? sugerido;
   useEffect(() => { setOferta(null); }, [tipo]);
-  useEffect(() => { if (!disponible(tipo)) setTipo(alcanzaMoto(destino) ? 'moto' : 'carro'); }, [destino.lat, destino.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!disponible(tipo)) setTipo(llegaMoto ? 'moto' : 'carro'); }, [destino.lat, destino.lng, llegaMoto]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function pedir() {
     if (!usuario || !tarifa) return;
@@ -367,7 +369,7 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
                   <span className="opcion-icono"><IconoVehiculo tipo={t} tamano={34} /></span>
                   <span className="opcion-texto">
                     <strong>{NOMBRE_VEHICULO[t]}</strong>
-                    <small>{ok ? detalle : SERVICIO[t] === 'viaje' ? 'Solo viajes fuera de Bosconia' : 'No llega tan lejos'}</small>
+                    <small>{ok ? detalle : SERVICIO[t] === 'viaje' ? 'Solo viajes fuera de Bosconia' : `Solo hasta ${radioMoto} km: para tan lejos, pida carro`}</small>
                     {ok && <small className={cuantos ? 'color-verde' : ''}>{cuantos ? `${cuantos} ${cuantos === 1 ? 'conectado' : 'conectados'}${SERVICIO[t] === 'ciudad' && cerca != null ? ` · el más cerca a ${textoMetros(cerca)}` : ''}` : 'Ninguno conectado ahora'}</small>}
                   </span>
                   {ok && (SERVICIO[t] === 'viaje' ? <span className="precio precio-convenir">A convenir</span> : tf && <span className="precio">{pesos(precioSugerido(tf, km))}</span>)}

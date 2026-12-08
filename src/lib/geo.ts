@@ -30,7 +30,9 @@ export function dentroDeBosconia(p: LatLng): boolean {
 }
 
 // Los viajes SALEN de Bosconia, pero pueden ir a pueblos cercanos (El Copey, Pueblo Nuevo, La Loma, Caracolí…).
-export const RADIO_DESTINOS_KM = 55;
+// Carlos 2026-12-08: moto y motocarro solo hasta 30 km (más o menos hasta Caracolí). Más lejos (Valledupar, El Difícil…)
+// solo lo ven los conductores de CARRO. Se puede cambiar en Ajustes (config.radio_moto_km).
+export const RADIO_DESTINOS_KM = 30;
 
 export function destinoPermitido(p: LatLng): boolean {
   return distanciaKm(BOSCONIA, p) <= RADIO_VIAJES_CARRO_KM;
@@ -40,8 +42,8 @@ export function destinoPermitido(p: LatLng): boolean {
 export const RADIO_VIAJES_CARRO_KM = 160;
 
 // Moto y motocarro solo llegan hasta los pueblos cercanos.
-export function alcanzaMoto(p: LatLng): boolean {
-  return distanciaKm(BOSCONIA, p) <= RADIO_DESTINOS_KM;
+export function alcanzaMoto(p: LatLng, radioKm = RADIO_DESTINOS_KM): boolean {
+  return distanciaKm(BOSCONIA, p) <= radioKm;
 }
 
 // Precio sugerido redondeado a $500, nunca menor que la mínima.
