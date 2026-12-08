@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Users, Bike, Settings, Check, X, Plus, Phone, IdCard, MapPinned, Wallet } from 'lucide-react';
+import { Users, Bike, Settings, Check, X, Plus, Phone, IdCard, MapPinned, Wallet, Gift } from 'lucide-react';
 import {
-  cambiarEstadoConductor, conDocumentos, escucharRecargasPendientes, guardarConfig, RECARGA_AUTO_INICIAL, leerConfig, listarUsuarios, NOMBRE_VEHICULO, pesos, recargarSaldo,
-  type Config, type EstadoConductor, type Tarifa, type TipoVehiculo, type Usuario,
+  cambiarEstadoConductor, conDocumentos, escucharGratis, escucharRecargasPendientes, guardarConfig, marcarGratisPagada, PROMO_INICIAL, RECARGA_AUTO_INICIAL, leerConfig, listarUsuarios, NOMBRE_VEHICULO, pesos, recargarSaldo,
+  type Config, type EstadoConductor, type Promo, type Tarifa, type TipoVehiculo, type Usuario, type Viaje,
 } from '../lib/datos';
+import { repartoGratis } from '../componentes/Fidelidad';
 import { useDatos, useSesion } from '../lib/sesion';
 import { IconoVehiculo } from '../componentes/Iconos';
 import { Aviso, Pantalla, Ventana } from '../componentes/Comunes';
@@ -27,6 +28,9 @@ export default function AdminInicio() {
   const pendientes = conductores.filter((c) => c.estado_conductor === 'pendiente').length;
   const enLinea = conductores.filter((c) => c.en_linea).length;
   const [porAprobar, setPorAprobar] = useState(0);
+  const [gratis, setGratis] = useState<Viaje[]>([]);
+  useEffect(() => escucharGratis(setGratis), []);
+  const gratisPorPagar = gratis.filter((v) => v.estado === 'terminado' && !v.gratis_pagada);
   useEffect(() => escucharRecargasPendientes((l) => setPorAprobar(l.filter((r) => r.estado === 'manual').length)), []);
 
   return (
@@ -39,6 +43,12 @@ export default function AdminInicio() {
         <div className="indicador"><strong>{pasajeros.length}</strong><span>Pasajeros</span></div>
       </div>
 
+      {gratisPorPagar.length > 0 && pestana !== 'pasajeros' && (
+        <button className="tarjeta tarjeta-enlace" onClick={() => setPestana('pasajeros')}>
+          <span className="opcion-icono"><Gift size={22} /></span>
+          <span className="opcion-texto"><strong>{gratisPorPagar.length === 1 ? '1 carrera gratis por pagar' : `${gratisPorPagar.length} carreras gratis por pagar`}</strong><small>Toque para ver a qué conductor le debe</small></span>
+        </button>
+      )}
       <nav className="pestanas cinco">
         <button className={pestana === 'conductores' ? 'activo' : ''} onClick={() => setPestana('conductores')}><Bike size={18} /> Conductores</button>
         <button className={pestana === 'recargas' ? 'activo' : ''} onClick={() => setPestana('recargas')}><Wallet size={18} /> <span>Recargas{porAprobar > 0 && <span className="contador">{porAprobar}</span>}</span></button>
@@ -49,7 +59,7 @@ export default function AdminInicio() {
 
       {pestana === 'conductores' && <Conductores lista={conductores} />}
       {pestana === 'recargas' && <AdminRecargas />}
-      {pestana === 'pasajeros' && <Pasajeros lista={pasajeros} />}
+      {pestana === 'pasajeros' && <><CarrerasGratis lista={gratis} /><Pasajeros lista={pasajeros} /></>}
       {pestana === 'lugares' && <AdminLugares />}
       {pestana === 'ajustes' && <Ajustes />}
     </Pantalla>
@@ -57,6 +67,8 @@ export default function AdminInicio() {
 }
 
 function Conductores({ lista }: { lista: Usuario[] }) {
+  const { usuario: admin } = useSesion();
+  const aprobar = (id: string) => cambiarEstadoConductor(id, 'aprobado', undefined, admin?.nombre ?? 'Administrador');
   const [escogido, setFiltro] = useState<Filtro | null>(null);
   // Si nadie ha escogido filtro, abre en "Por aprobar" cuando hay pendientes.
   const filtro: Filtro = escogido ?? (lista.some((c) => c.estado_conductor === 'pendiente') ? 'pendiente' : 'aprobado');
@@ -102,7 +114,7 @@ function Conductores({ lista }: { lista: Usuario[] }) {
             {c.estado_conductor === 'pendiente' && (
               <>
                 <button className="boton boton-chico boton-rojo" onClick={() => setRechazar({ u: c, estado: 'rechazado' })}><X size={16} /> Rechazar</button>
-                <button className="boton boton-chico boton-verde" onClick={() => void cambiarEstadoConductor(c.id, 'aprobado')}><Check size={16} /> Aprobar</button>
+                <button className="boton boton-chico boton-verde" onClick={() => void aprobar(c.id)}><Check size={16} /> Aprobar</button>
               </>
             )}
             {c.estado_conductor === 'aprobado' && (
@@ -112,7 +124,7 @@ function Conductores({ lista }: { lista: Usuario[] }) {
               </>
             )}
             {(c.estado_conductor === 'rechazado' || c.estado_conductor === 'suspendido') && (
-              <button className="boton boton-chico boton-verde" onClick={() => void cambiarEstadoConductor(c.id, 'aprobado')}><Check size={16} /> Aprobar</button>
+              <button className="boton boton-chico boton-verde" onClick={() => void aprobar(c.id)}><Check size={16} /> Aprobar</button>
             )}
           </div>
         </section>
@@ -125,7 +137,7 @@ function Conductores({ lista }: { lista: Usuario[] }) {
           <div className="acciones">
             <button className="boton boton-chico boton-gris" onClick={() => setVer(null)}>Cerrar</button>
             {ver.estado_conductor !== 'aprobado' && (
-              <button className="boton boton-chico boton-verde" onClick={() => void cambiarEstadoConductor(ver.id, 'aprobado').then(() => setVer(null))}><Check size={16} /> Aprobar</button>
+              <button className="boton boton-chico boton-verde" onClick={() => void aprobar(ver.id).then(() => setVer(null))}><Check size={16} /> Aprobar</button>
             )}
           </div>
         </Ventana>
@@ -190,6 +202,51 @@ function VentanaMotivo({ u, estado, alCerrar }: { u: Usuario; estado: 'rechazado
   );
 }
 
+// Carreras gratis (la 31): el pasajero no pagó y Carlos le paga al conductor. Aquí se marca cuando ya le pagó.
+function CarrerasGratis({ lista }: { lista: Viaje[] }) {
+  const { usuario } = useSesion();
+  const config = useDatos(leerConfig);
+  const [verPagadas, setVerPagadas] = useState(false);
+  const terminadas = lista.filter((v) => v.estado === 'terminado');
+  const visibles = terminadas.filter((v) => !!v.gratis_pagada === verPagadas);
+  const enCurso = lista.filter((v) => ['buscando', 'aceptado', 'en_curso'].includes(v.estado)).length;
+  if (!lista.length) return null;
+  return (
+    <>
+      <div className="subtitulo"><Gift size={16} /> Carreras gratis</div>
+      <div className="chips">
+        <button className={!verPagadas ? 'activo' : ''} onClick={() => setVerPagadas(false)}>Por pagar ({terminadas.filter((v) => !v.gratis_pagada).length})</button>
+        <button className={verPagadas ? 'activo' : ''} onClick={() => setVerPagadas(true)}>Pagadas</button>
+      </div>
+      {enCurso > 0 && <small className="apagado">{enCurso} en curso ahora mismo.</small>}
+      {visibles.length === 0 && <section className="tarjeta vacio">{verPagadas ? 'Todavía no ha pagado ninguna.' : 'No debe ninguna carrera gratis.'}</section>}
+      {visibles.map((v) => {
+        const { carlos } = repartoGratis(v, config?.promo);
+        const c = v.conductor;
+        return (
+          <section key={v.id} className="tarjeta formulario">
+            <div className="fila-mov" style={{ border: 0, padding: 0 }}>
+              <div>
+                <strong>Pagarle {pesos(carlos)} a {c?.nombre ?? 'el conductor'}</strong>
+                <small>{c ? `${c.placa} · ` : ''}{new Date(v.terminado ?? v.creado).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })} · pasajero {v.pasajero_nombre}</small>
+                <small>{v.origen.nombre || 'Recogida'} → {v.destino.nombre || 'Destino'}</small>
+              </div>
+            </div>
+            {c && (
+              <div className="contacto">
+                <a className="boton boton-gris" href={`https://wa.me/57${c.telefono}?text=${encodeURIComponent(`Hola ${c.nombre.split(' ')[0]}, soy Carlos de BosconiaGo. Le voy a pagar ${pesos(carlos)} de la carrera gratis con ${v.pasajero_nombre}.`)}`} target="_blank" rel="noreferrer"><Phone size={16} /> WhatsApp</a>
+                {!v.gratis_pagada && <button className="boton boton-verde" onClick={() => void marcarGratisPagada(v, usuario?.nombre ?? 'Administrador')}><Check size={16} /> Ya le pagué</button>}
+              </div>
+            )}
+            {v.gratis_pagada && <small className="color-verde">Pagada el {new Date(v.gratis_pagada.fecha).toLocaleDateString('es-CO')} por {v.gratis_pagada.por}</small>}
+          </section>
+        );
+      })}
+      <div className="subtitulo">Pasajeros</div>
+    </>
+  );
+}
+
 function Pasajeros({ lista }: { lista: Usuario[] }) {
   if (lista.length === 0) return <section className="tarjeta vacio">Aún no hay pasajeros registrados.</section>;
   return (
@@ -216,6 +273,8 @@ function Ajustes() {
 
   const numero = (t: string) => Number(t.replace(/\D/g, '') || 0);
   const ra = { ...RECARGA_AUTO_INICIAL, ...(c.recarga_auto ?? {}) };
+  const pr: Promo = { ...PROMO_INICIAL, ...(c.promo ?? {}) };
+  const cambiarPromo = (x: Partial<Promo>) => { setBorrador({ ...c, promo: { ...pr, ...x } }); setMensaje(null); };
   const cambiarNequi = (x: Partial<NonNullable<Config['nequi']>>) => {
     setBorrador({ ...c, nequi: { numero: '', titular: '', ...(c.nequi ?? {}), ...x } });
     setMensaje(null);
@@ -277,6 +336,28 @@ function Ajustes() {
           </label>
         </div>
         <small className="apagado">Lo que pase de estos valores, o lo que la app no pueda confirmar, le llega a usted en Recargas → Por aprobar.</small>
+      </section>
+
+      <div className="subtitulo">Promociones de lanzamiento</div>
+      <section className="tarjeta formulario">
+        <div className="fila-2">
+          <label className="campo"><span>Regalo al aprobar un conductor</span>
+            <input inputMode="numeric" value={pr.bono_conductor.toLocaleString('es-CO')} onChange={(e) => cambiarPromo({ bono_conductor: numero(e.target.value) })} />
+          </label>
+          <label className="campo"><span>Solo para los primeros</span>
+            <input inputMode="numeric" value={pr.cupo_bono} onChange={(e) => cambiarPromo({ cupo_bono: numero(e.target.value) })} />
+          </label>
+        </div>
+        <small className="apagado">Ya se han regalado {pr.bonos_dados} de {pr.cupo_bono}. Se carga solo al saldo cuando usted aprueba al conductor (una vez por conductor). Ponga 0 para apagarlo.</small>
+        <div className="fila-2">
+          <label className="campo"><span>Carrera gratis después de</span>
+            <input inputMode="numeric" value={pr.carreras_para_gratis} onChange={(e) => cambiarPromo({ carreras_para_gratis: numero(e.target.value) })} />
+          </label>
+          <label className="campo"><span>Tope de la carrera gratis</span>
+            <input inputMode="numeric" value={pr.tope_gratis ? pr.tope_gratis.toLocaleString('es-CO') : ''} placeholder="Sin tope" onChange={(e) => cambiarPromo({ tope_gratis: numero(e.target.value) })} />
+          </label>
+        </div>
+        <small className="apagado">Con {pr.carreras_para_gratis || 'X'}, la carrera número {(pr.carreras_para_gratis || 0) + 1} es gratis para el pasajero y usted le paga al conductor (le aparece en Pasajeros → Carreras gratis). Solo cuentan carreras terminadas de más de 500 m y máximo 2 al día con el mismo conductor. Sin tope = paga la carrera completa, vaya donde vaya. Ponga 0 carreras para apagarlo.</small>
       </section>
 
       <div className="subtitulo">Tarifas para el precio sugerido</div>

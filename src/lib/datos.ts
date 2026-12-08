@@ -73,6 +73,7 @@ export interface Usuario {
   en_linea?: boolean;
   motivo_estado?: string;
   calificacion?: { suma: number; cantidad: number }; // estrellas recibidas (la suma la lleva la función calificaciones)
+  bono_bienvenida?: number; // saldo de regalo que recibió al ser aprobado
 }
 
 export interface Calificacion { estrellas: number; comentario?: string; fecha: number }
@@ -112,7 +113,18 @@ export interface Config {
   // Recarga automática con lectura del comprobante (Cloud Function revisarRecarga + Gemini).
   recarga_auto?: { activa: boolean; max_por_recarga: number; max_por_dia: number };
   modelo_ia?: string; // modelo de Gemini que lee los comprobantes (por defecto gemini-3.8-flash)
+  promo?: Promo;
 }
+
+// Promociones de lanzamiento (Carlos 2026-12-08).
+export interface Promo {
+  bono_conductor: number; // saldo de regalo al aprobar un conductor ($2.000)
+  cupo_bono: number; // solo para los primeros N conductores (50)
+  bonos_dados: number; // cuántos se han regalado ya
+  carreras_para_gratis: number; // cada 30 carreras pagadas, la siguiente es gratis (0 = apagado)
+  tope_gratis: number; // valor máximo que cubre la carrera gratis (0 = sin tope)
+}
+export const PROMO_INICIAL: Promo = { bono_conductor: 2000, cupo_bono: 50, bonos_dados: 0, carreras_para_gratis: 30, tope_gratis: 0 };
 
 // Moto y motocarro: carreras dentro de Bosconia (y pueblos cercanos). Carro: viajes fuera de Bosconia.
 export const SERVICIO: Record<TipoVehiculo, 'ciudad' | 'viaje'> = { moto: 'ciudad', motocarro: 'ciudad', carro: 'viaje' };
@@ -221,6 +233,8 @@ export interface Viaje {
   terminado?: number;
   calificacion_conductor?: Calificacion; // la que el pasajero le da al conductor
   calificacion_pasajero?: Calificacion; // la que el conductor le da al pasajero
+  gratis?: boolean; // carrera gratis por fidelidad: el pasajero no paga; Carlos le paga al conductor
+  gratis_pagada?: { por: string; fecha: number }; // Carlos ya le pagó al conductor
 }
 
 // Subcolección `viajes/{id}/ofertas/{conductorId}`: lo que responde cada conductor (acepta el precio o propone otro).
@@ -299,7 +313,7 @@ interface Vivo {
   viajeActivo: Viaje | null;
   viajeConductor: Viaje | null; // viaje que está haciendo el conductor
 }
-const CONFIG_INICIAL: Config = { comision_fija: 300, comision_viaje: 500, tarifas: TARIFAS_INICIALES, recarga_auto: RECARGA_AUTO_INICIAL };
+const CONFIG_INICIAL: Config = { comision_fija: 300, comision_viaje: 500, tarifas: TARIFAS_INICIALES, recarga_auto: RECARGA_AUTO_INICIAL, promo: PROMO_INICIAL };
 const vivo: Vivo = { user: undefined, usuario: undefined, esAdmin: false, config: CONFIG_INICIAL, lugares: [], usuarios: [], viajeActivo: null, viajeConductor: null };
 const oyentes = new Set<() => void>();
 let quitarEscuchas: Unsubscribe[] = [];
@@ -340,7 +354,7 @@ onAuthStateChanged(auth, async (user) => {
   }, () => { vivo.usuario = null; marcarListo(); avisar(); }));
   quitarEscuchas.push(onSnapshot(doc(db, 'config', 'general'), (s) => {
     const c = (s.data() ?? {}) as Partial<Config>;
-    vivo.config = { ...CONFIG_INICIAL, ...c, tarifas: { ...TARIFAS_INICIALES, ...(c.tarifas ?? {}) }, recarga_auto: { ...RECARGA_AUTO_INICIAL, ...(c.recarga_auto ?? {}) } };
+    vivo.config = { ...CONFIG_INICIAL, ...c, tarifas: { ...TARIFAS_INICIALES, ...(c.tarifas ?? {}) }, recarga_auto: { ...RECARGA_AUTO_INICIAL, ...(c.recarga_auto ?? {}) }, promo: { ...PROMO_INICIAL, ...(c.promo ?? {}) } };
     avisar();
   }, () => undefined));
   quitarEscuchas.push(onSnapshot(collection(db, 'lugares'), (s) => {
@@ -507,9 +521,33 @@ export async function movimientosDe(conductorId: string): Promise<MovimientoSald
 
 // ---------- Acciones del administrador ----------
 
-export async function cambiarEstadoConductor(id: string, estado: EstadoConductor, motivo?: string) {
+export async function cambiarEstadoConductor(id: string, estado: EstadoConductor, motivo?: string, por = 'Administrador') {
   try {
-    await updateDoc(doc(db, 'usuarios', id), limpiar({ estado_conductor: estado, motivo_estado: motivo ?? '', ...(estado !== 'aprobado' ? { en_linea: false } : {}) }));
+    if (estado !== 'aprobado') {
+      await updateDoc(doc(db, 'usuarios', id), limpiar({ estado_conductor: estado, motivo_estado: motivo ?? '', en_linea: false }));
+      return;
+    }
+    // Al aprobar por primera vez: regalo de bienvenida para los primeros conductores (si quedan cupos).
+    await runTransaction(db, async (t) => {
+      const refU = doc(db, 'usuarios', id);
+      const refC = doc(db, 'config', 'general');
+      const [su, sc] = [await t.get(refU), await t.get(refC)];
+      if (!su.exists()) throw new Error('Conductor no encontrado.');
+      const promo: Promo = { ...PROMO_INICIAL, ...((sc.data()?.promo ?? {}) as Partial<Promo>) };
+      const cambios: Record<string, unknown> = { estado_conductor: 'aprobado', motivo_estado: '' };
+      const darBono = su.data().bono_bienvenida == null && promo.bono_conductor > 0 && promo.bonos_dados < promo.cupo_bono;
+      if (darBono) {
+        const saldo = (Number(su.data().saldo) || 0) + promo.bono_conductor;
+        cambios.saldo = saldo;
+        cambios.bono_bienvenida = promo.bono_conductor;
+        t.set(doc(collection(db, 'movimientos_saldo')), {
+          conductor_id: id, tipo: 'ajuste', valor: promo.bono_conductor, saldo_despues: saldo, fecha: Date.now(), por,
+          nota: `Regalo de bienvenida (conductor ${promo.bonos_dados + 1} de ${promo.cupo_bono})`,
+        });
+        t.set(refC, { promo: { ...promo, bonos_dados: promo.bonos_dados + 1 } }, { merge: true });
+      }
+      t.update(refU, cambios);
+    });
   } catch (e) { throw mensajeError(e); }
 }
 
@@ -591,6 +629,7 @@ export interface DatosViaje {
   pago: MetodoPago;
   pasajeros?: number; // viajes en carro
   salida?: string; // viajes en carro: "ahora" o la hora en que quiere salir (HH:MM)
+  gratis?: boolean; // le toca la carrera gratis (ver avanceGratis)
 }
 
 export async function pedirViaje(pasajero: Usuario, d: DatosViaje): Promise<void> {
@@ -598,12 +637,63 @@ export async function pedirViaje(pasajero: Usuario, d: DatosViaje): Promise<void
   const minima = vivo.config.tarifas[d.tipo_vehiculo].minima;
   // En carro (viajes fuera) no hay precio estándar: el pasajero puede dejarlo en 0 y los conductores le dicen cuánto cobran.
   if (SERVICIO[d.tipo_vehiculo] === 'ciudad' && d.precio_ofrecido < minima) throw new Error(`El precio mínimo para ${NOMBRE_VEHICULO[d.tipo_vehiculo].toLowerCase()} es ${pesos(minima)}.`);
+  // La carrera gratis se confirma de nuevo aquí (no basta con lo que diga la pantalla).
+  const gratis = d.gratis ? (await avanceGratisDe(pasajero.id)).tocaGratis : false;
   try {
     await addDoc(collection(db, 'viajes'), limpiar({
       pasajero_id: pasajero.id, pasajero_nombre: pasajero.nombre, pasajero_telefono: pasajero.telefono,
-      ...d, estado: 'buscando', creado: Date.now(),
+      ...d, gratis: gratis || undefined, estado: 'buscando', creado: Date.now(),
     }));
   } catch (e) { throw mensajeError(e); }
+}
+
+// ---------- Carrera gratis por fidelidad ----------
+// Cada `carreras_para_gratis` (30) carreras pagadas, la siguiente es gratis. Para que no se hagan trampas solo cuentan
+// las carreras TERMINADAS de más de 500 m, y con un mismo conductor máximo 2 por día. La gratis no cuenta para la siguiente.
+export interface AvanceGratis { hechas: number; meta: number; faltan: number; porcentaje: number; tocaGratis: boolean; gratisUsadas: number }
+
+export function calcularAvance(viajes: Viaje[], meta: number): AvanceGratis {
+  const porConductorDia = new Map<string, number>();
+  let validas = 0;
+  let gratisUsadas = 0;
+  for (const v of [...viajes].sort((a, b) => a.creado - b.creado)) {
+    if (v.estado !== 'terminado') continue;
+    if (v.gratis) { gratisUsadas++; continue; }
+    if ((v.distancia_km ?? 0) < 0.5) continue;
+    const dia = new Date((v.terminado ?? v.creado) - 5 * 3600 * 1000).toISOString().slice(0, 10);
+    const clave = `${v.conductor_id}|${dia}`;
+    const n = porConductorDia.get(clave) ?? 0;
+    if (n >= 2) continue;
+    porConductorDia.set(clave, n + 1);
+    validas++;
+  }
+  if (!meta) return { hechas: 0, meta: 0, faltan: 0, porcentaje: 0, tocaGratis: false, gratisUsadas };
+  const hechas = Math.max(0, validas - gratisUsadas * meta);
+  const tocaGratis = hechas >= meta;
+  const enCiclo = Math.min(hechas, meta);
+  return { hechas: enCiclo, meta, faltan: meta - enCiclo, porcentaje: Math.round((enCiclo / meta) * 100), tocaGratis, gratisUsadas };
+}
+
+export async function viajesDelPasajero(pasajeroId: string): Promise<Viaje[]> {
+  if (!pasajeroId) return [];
+  try {
+    const s = await getDocs(query(collection(db, 'viajes'), where('pasajero_id', '==', pasajeroId), where('estado', '==', 'terminado')));
+    return s.docs.map((d) => conId<Viaje>(d));
+  } catch { return []; }
+}
+
+export async function avanceGratisDe(pasajeroId: string): Promise<AvanceGratis> {
+  return calcularAvance(await viajesDelPasajero(pasajeroId), vivo.config.promo?.carreras_para_gratis ?? 30);
+}
+
+// Carreras gratis terminadas (administrador: para pagarle al conductor).
+export function escucharGratis(f: (l: Viaje[]) => void): () => void {
+  return onSnapshot(query(collection(db, 'viajes'), where('gratis', '==', true)),
+    (s) => f(s.docs.map((d) => conId<Viaje>(d)).sort((a, b) => b.creado - a.creado)), () => f([]));
+}
+
+export async function marcarGratisPagada(v: Viaje, admin: string) {
+  try { await updateDoc(doc(db, 'viajes', v.id), { gratis_pagada: { por: admin, fecha: Date.now() } }); } catch (e) { throw mensajeError(e); }
 }
 
 export async function viajeActivoDe(_pasajeroId: string): Promise<Viaje | null> {

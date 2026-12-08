@@ -1,6 +1,6 @@
 // Lo que ve el conductor: solicitudes cercanas (aceptar el precio o proponer otro) y el viaje que está haciendo.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Banknote, Clock, MessageCircle, Minus, Navigation, Phone, Plus, Users, X } from 'lucide-react';
+import { Banknote, Clock, Gift, MessageCircle, Minus, Navigation, Phone, Plus, Users, X } from 'lucide-react';
 import {
   comisionDe, enviarOferta, escucharMiOferta, escucharSolicitudes, iniciarViaje, marcarLlegada, NOMBRE_PAGO, pesos,
   retirarOferta, SERVICIO, soltarViaje, terminarViaje, VIGENCIA_OFERTA_MS,
@@ -12,6 +12,7 @@ import { minutosLlegada, textoMetros, useAhora, useUsuario } from '../lib/vivos'
 import { Aviso, Barra } from '../componentes/Comunes';
 import Mapa from '../componentes/Mapa';
 import { Promedio } from '../componentes/Estrellas';
+import { repartoGratis, textoGratisConductor } from '../componentes/Fidelidad';
 
 // Hasta dónde ve solicitudes un conductor de moto/motocarro (km desde donde está hasta la recogida).
 const RADIO_SOLICITUDES_KM = 4;
@@ -95,6 +96,7 @@ function TarjetaSolicitud({ viaje, km, conductor, config }: { viaje: Viaje; km: 
         {esViaje && <span><Clock size={15} /> {!viaje.salida || viaje.salida === 'ahora' ? 'Sale ahora' : 'Sale a las ' + viaje.salida}</span>}
       </div>
       {viaje.nota && <p className="solicitud-nota">“{viaje.nota}”</p>}
+      {viaje.gratis && <span className="etiqueta-gratis"><Gift size={14} /> {textoGratisConductor(viaje, config.promo)}</span>}
 
       {vigente ? (
         <div className="solicitud-enviada">
@@ -170,10 +172,11 @@ export function ViajeConductor({ viaje, conductor, pos, config }: { viaje: Viaje
           </section>
 
           <section className="tarjeta cobro">
-            <div><small>Cobrar al pasajero</small><strong>{precio ? pesos(precio) : 'A convenir'}</strong></div>
+            <div><small>Cobrar al pasajero</small><strong>{viaje.gratis ? pesos(repartoGratis(viaje, config.promo).pasajero) : precio ? pesos(precio) : 'A convenir'}</strong></div>
             <div><small>Pago</small><strong>{NOMBRE_PAGO[viaje.pago] ?? 'Efectivo'}</strong></div>
             {SERVICIO[viaje.tipo_vehiculo] === 'viaje' && <div><small>Pasajeros</small><strong>{viaje.pasajeros ?? 1}</strong></div>}
           </section>
+          {viaje.gratis && <Aviso tipo="ok">{textoGratisConductor(viaje, config.promo)} El administrador se comunica con usted para pagarle.</Aviso>}
           {viaje.nota && <Aviso>“{viaje.nota}”</Aviso>}
 
           <div className="contacto">

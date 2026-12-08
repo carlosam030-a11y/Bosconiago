@@ -5,7 +5,7 @@
 // 4) Confirmar: vehículo, precio ofrecido (regateo), referencia y nota para el conductor.
 // 5) Esperando: buscando conductor, subir la oferta o cancelar.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Banknote, CheckCircle2, ChevronRight, Clock, Crosshair, MessageCircle, Minus, Package, Phone, Plus, Search, X } from 'lucide-react';
+import { ArrowLeft, Banknote, CheckCircle2, Gift, ChevronRight, Clock, Crosshair, MessageCircle, Minus, Package, Phone, Plus, Search, X } from 'lucide-react';
 import {
   cambiarOferta, cancelarViaje, escogerOferta, guardarReciente, leerViaje, NOMBRE_PAGO, SERVICIO, leerConfig, leerRecientes, listarLugares,
   NOMBRE_VEHICULO, pedirViaje, pesos, viajeActivoDe, VIGENCIA_OFERTA_MS,
@@ -16,6 +16,7 @@ import { enlaceLlamar, enlaceWhatsapp, sonar } from '../lib/avisos';
 import { minutosLlegada, textoMetros, useAhora, useConductores, useOfertas, useUbicacion, useUsuario } from '../lib/vivos';
 import PerfilConductor from '../componentes/PerfilConductor';
 import { Calificar, Promedio } from '../componentes/Estrellas';
+import { AvanceCarreras, repartoGratis, useAvance } from '../componentes/Fidelidad';
 import type { VehiculoMapa } from '../componentes/Mapa';
 import { useDatos, useSesion } from '../lib/sesion';
 import { IconoCategoria, IconoVehiculo } from '../componentes/Iconos';
@@ -60,7 +61,10 @@ export default function PasajeroInicio() {
               <>
                 <CheckCircle2 size={44} className="color-verde" style={{ margin: '0 auto' }} />
                 <p>Gracias por viajar con BosconiaGo.</p>
-                <p>Pague <strong>{pesos(cierre.precio_final ?? cierre.precio_ofrecido)}</strong> en {(NOMBRE_PAGO[cierre.pago] ?? 'efectivo').toLowerCase()} a {cierre.conductor?.nombre.split(' ')[0] ?? 'su conductor'}.</p>
+                {cierre.gratis
+                  ? <p>Esta carrera fue <strong>GRATIS</strong>{repartoGratis(cierre).pasajero > 0 ? '' : ': no tiene que pagar nada'}. ¡Gracias por preferirnos!</p>
+                  : <p>Pague <strong>{pesos(cierre.precio_final ?? cierre.precio_ofrecido)}</strong> en {(NOMBRE_PAGO[cierre.pago] ?? 'efectivo').toLowerCase()} a {cierre.conductor?.nombre.split(' ')[0] ?? 'su conductor'}.</p>}
+                <AvanceCierre pasajeroId={cierre.pasajero_id} />
                 {!cierre.calificacion_conductor && <Calificar viajeId={cierre.id} a="conductor" nombre={cierre.conductor?.nombre.split(' ')[0] ?? 'su conductor'} alTerminar={() => setCierre(null)} />}
               </>
             ) : <p>El viaje fue cancelado. Puede pedir otro cuando quiera.</p>}
@@ -70,6 +74,10 @@ export default function PasajeroInicio() {
       )}
     </>
   );
+}
+
+function AvanceCierre({ pasajeroId }: { pasajeroId: string }) {
+  return <AvanceCarreras avance={useAvance(pasajeroId)} compacto />;
 }
 
 // Conductores conectados para pintar en el mapa (todos, o solo de un tipo).
@@ -120,6 +128,7 @@ function PedirViaje() {
   const [enfocado, setEnfocado] = useState(false);
   const escribiendo = enfocado || texto.length > 0;
   const { vehiculos } = useVehiculosMapa();
+  const avance = useAvance(usuario?.id);
 
   // Cuando el GPS responde, ese es el punto de recogida (si la persona no ha escogido otro).
   useEffect(() => {
@@ -215,6 +224,7 @@ function PedirViaje() {
             </div>
           )}
 
+          {!escribiendo && <AvanceCarreras avance={avance} />}
           {!escribiendo && estadoGps === 'error' && <Aviso tipo="alerta">No pudimos leer su ubicación. Active el GPS o escoja dónde lo recogen al buscar.</Aviso>}
           {!escribiendo && estadoGps === 'fuera' && <Aviso tipo="alerta">Usted está fuera de Bosconia. Escoja dónde lo recogen dentro del pueblo.</Aviso>}
 
@@ -295,6 +305,8 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
   const { lista: conectados } = useVehiculosMapa();
+  const avance = useAvance(usuario?.id);
+  const gratis = !!avance?.tocaGratis;
   const km = distanciaPorCalleKm(origen, destino);
   const tarifa = config?.tarifas[tipo];
   const sugerido = tarifa && !esViaje ? precioSugerido(tarifa, km) : 0;
@@ -309,7 +321,7 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
     try {
       await pedirViaje(usuario, {
         tipo_vehiculo: tipo, origen, destino, distancia_km: Math.round(km * 10) / 10,
-        precio_sugerido: sugerido, precio_ofrecido: precio, nota: nota.trim() || undefined, pago,
+        precio_sugerido: sugerido, precio_ofrecido: precio, nota: nota.trim() || undefined, pago, gratis,
         ...(esViaje ? { pasajeros, salida } : {}),
       });
       guardarReciente(usuario.id, destino);
@@ -341,6 +353,13 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
             </button>
           </section>
 
+          {gratis && (
+            <section className="tarjeta fidelidad fidelidad-lista">
+              <Gift size={26} />
+              <div><strong>Esta carrera es GRATIS</strong>
+                <small>{config?.promo?.tope_gratis ? `BosconiaGo paga hasta ${pesos(config.promo.tope_gratis)}; si cuesta más, usted paga solo la diferencia.` : 'Usted no paga nada: BosconiaGo le paga al conductor.'}</small></div>
+            </section>
+          )}
           <label className="campo"><span>Referencia para encontrarlo <small>(opcional)</small></span>
             <input value={origen.referencia} onChange={(e) => alCambiarReferencia(e.target.value)} placeholder="Ej: frente a la iglesia, casa azul" maxLength={80} />
           </label>
@@ -414,7 +433,7 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
 
           {error && <Aviso tipo="error">{error}</Aviso>}
           <button className="boton boton-acento" disabled={!tarifa || enviando} onClick={() => void pedir()}>
-            {enviando ? 'Enviando…' : `Pedir ${NOMBRE_VEHICULO[tipo].toLowerCase()} · ${precio ? pesos(precio) : 'a convenir'}`}
+            {enviando ? 'Enviando…' : gratis ? `Pedir ${NOMBRE_VEHICULO[tipo].toLowerCase()} GRATIS` : `Pedir ${NOMBRE_VEHICULO[tipo].toLowerCase()} · ${precio ? pesos(precio) : 'a convenir'}`}
           </button>
         </main>
       </div>
@@ -467,6 +486,7 @@ function Esperando({ viaje }: { viaje: Viaje }) {
               {esViaje && <p className="apagado">{viaje.pasajeros ?? 1} {viaje.pasajeros === 1 || !viaje.pasajeros ? 'pasajero' : 'pasajeros'} · sale {!viaje.salida || viaje.salida === 'ahora' ? 'ahora' : 'a las ' + viaje.salida}</p>}
               <p className="apagado">{vehiculos.length ? `${vehiculos.length} ${vehiculos.length === 1 ? 'conductor conectado ve' : 'conductores conectados ven'} su solicitud.` : 'Todavía no hay conductores conectados. Espere un momento.'} Aquí le saldrán sus respuestas con foto, placa y precio.</p>
               <div className="buscando-precio">{viaje.precio_ofrecido ? pesos(viaje.precio_ofrecido) : 'A convenir'}</div>
+              {viaje.gratis && <span className="etiqueta-gratis"><Gift size={14} /> Carrera gratis: la paga BosconiaGo</span>}
               <small className="apagado">{textoDistancia(viaje.distancia_km)} aprox. · pago: {NOMBRE_PAGO[viaje.pago] ?? 'Efectivo'}</small>
             </section>
           )}
@@ -542,6 +562,7 @@ function TarjetaOferta({ oferta, viaje, ahora, alDescartar }: { oferta: Oferta; 
 // ---------- Conductor asignado: viene en camino / llegó / en viaje ----------
 
 function EnViaje({ viaje }: { viaje: Viaje }) {
+  const config = useDatos(leerConfig);
   const conductor = useUsuario(viaje.conductor_id);
   const ubic = useUbicacion(viaje.conductor_id);
   const [verPerfil, setVerPerfil] = useState(false);
@@ -597,7 +618,9 @@ function EnViaje({ viaje }: { viaje: Viaje }) {
 
           <section className="tarjeta cobro">
             <div><small>Precio acordado</small><strong>{viaje.precio_final ? pesos(viaje.precio_final) : 'A convenir'}</strong></div>
-            <div><small>Pago</small><strong>{NOMBRE_PAGO[viaje.pago] ?? 'Efectivo'}</strong></div>
+            {viaje.gratis
+              ? <div><small>Usted paga</small><strong>{pesos(repartoGratis(viaje, config?.promo).pasajero)}</strong></div>
+              : <div><small>Pago</small><strong>{NOMBRE_PAGO[viaje.pago] ?? 'Efectivo'}</strong></div>}
           </section>
 
           <section className="tarjeta ruta-resumen">

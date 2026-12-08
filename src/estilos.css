@@ -459,3 +459,13 @@ input, textarea, select { font: inherit; color: inherit; }
 .promedio { display: inline-flex; align-items: center; gap: 3px; font-weight: 800; font-size: .85rem; color: var(--tinta); }
 .promedio svg { color: var(--acento-oscuro); }
 .promedio small { font-weight: 600; color: var(--texto-suave); }
+.fidelidad { display: flex; flex-direction: column; gap: 8px; }
+.fidelidad small { color: var(--texto-suave); font-size: .82rem; }
+.fidelidad-cabeza { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
+.fidelidad-cabeza svg { color: var(--acento-oscuro); }
+.fidelidad-barra { height: 10px; border-radius: 999px; background: var(--gris); overflow: hidden; }
+.fidelidad-barra span { display: block; height: 100%; background: var(--acento); border-radius: 999px; }
+.fidelidad-lista { flex-direction: row; align-items: center; gap: 12px; background: var(--acento); border: 0; }
+.fidelidad-lista > div { display: flex; flex-direction: column; }
+.fidelidad-lista small { color: var(--tinta-2); }
+.etiqueta-gratis { display: inline-flex; align-items: center; gap: 5px; background: var(--acento); color: var(--tinta); border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: .78rem; }
