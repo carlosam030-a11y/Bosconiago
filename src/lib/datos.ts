@@ -648,7 +648,7 @@ export async function pedirViaje(pasajero: Usuario, d: DatosViaje): Promise<void
 }
 
 // ---------- Carrera gratis por fidelidad ----------
-// Cada `carreras_para_gratis` (30) carreras pagadas, la siguiente es gratis. Para que no se hagan trampas solo cuentan
+// Cada `carreras_para_gratis` (50) carreras pagadas, la siguiente es gratis. Para que no se hagan trampas solo cuentan
 // las carreras TERMINADAS de más de 500 m, y con un mismo conductor máximo 2 por día. La gratis no cuenta para la siguiente.
 export interface AvanceGratis { hechas: number; meta: number; faltan: number; porcentaje: number; tocaGratis: boolean; gratisUsadas: number }
 
