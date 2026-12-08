@@ -121,10 +121,10 @@ export interface Promo {
   bono_conductor: number; // saldo de regalo al aprobar un conductor ($1.500 = 5 carreras de $300)
   cupo_bono: number; // solo para los primeros N conductores (50)
   bonos_dados: number; // cuántos se han regalado ya
-  carreras_para_gratis: number; // cada 30 carreras pagadas, la siguiente es gratis (0 = apagado)
+  carreras_para_gratis: number; // cada 50 carreras pagadas, la siguiente (51) es gratis (0 = apagado)
   tope_gratis: number; // valor máximo que cubre la carrera gratis (0 = sin tope)
 }
-export const PROMO_INICIAL: Promo = { bono_conductor: 1500, cupo_bono: 50, bonos_dados: 0, carreras_para_gratis: 30, tope_gratis: 0 };
+export const PROMO_INICIAL: Promo = { bono_conductor: 1500, cupo_bono: 50, bonos_dados: 0, carreras_para_gratis: 50, tope_gratis: 0 };
 
 // Moto y motocarro: carreras dentro de Bosconia (y pueblos cercanos). Carro: viajes fuera de Bosconia.
 export const SERVICIO: Record<TipoVehiculo, 'ciudad' | 'viaje'> = { moto: 'ciudad', motocarro: 'ciudad', carro: 'viaje' };
@@ -683,7 +683,7 @@ export async function viajesDelPasajero(pasajeroId: string): Promise<Viaje[]> {
 }
 
 export async function avanceGratisDe(pasajeroId: string): Promise<AvanceGratis> {
-  return calcularAvance(await viajesDelPasajero(pasajeroId), vivo.config.promo?.carreras_para_gratis ?? 30);
+  return calcularAvance(await viajesDelPasajero(pasajeroId), vivo.config.promo?.carreras_para_gratis ?? 50);
 }
 
 // Carreras gratis terminadas (administrador: para pagarle al conductor).
