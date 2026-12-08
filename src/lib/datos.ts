@@ -178,7 +178,44 @@ export interface Viaje {
   estado: EstadoViaje;
   creado: number;
   cancelado_por?: 'pasajero' | 'conductor' | 'admin';
+  // Cuando el pasajero escoge una oferta:
+  conductor_id?: string;
+  conductor?: { nombre: string; telefono: string; tipo: TipoVehiculo; placa: string; marca: string; color: string };
+  precio_final?: number;
+  aceptado?: number;
+  llego?: number; // el conductor llegó al punto de recogida
+  iniciado?: number; // empezó el viaje (aquí se descuenta la comisión)
+  comision?: number;
+  terminado?: number;
 }
+
+// Subcolección `viajes/{id}/ofertas/{conductorId}`: lo que responde cada conductor (acepta el precio o propone otro).
+export interface Oferta {
+  id: string; // = conductor_id
+  conductor_id: string;
+  nombre: string;
+  telefono: string;
+  tipo: TipoVehiculo;
+  placa: string;
+  marca: string;
+  color: string;
+  precio: number;
+  distancia_m?: number; // qué tan lejos está el conductor del punto de recogida
+  creado: number;
+}
+
+// Colección `ubicaciones/{conductorId}`: dónde va cada conductor conectado (aparte del perfil para que sea liviana).
+export interface UbicacionConductor {
+  id: string;
+  lat: number;
+  lng: number;
+  tipo: TipoVehiculo;
+  en_linea: boolean;
+  t: number; // última vez que se movió (ms)
+}
+
+// Una oferta vale 3 minutos; si el pasajero no la escoge, el conductor la puede volver a mandar.
+export const VIGENCIA_OFERTA_MS = 3 * 60 * 1000;
 
 // =====================================================================================================
 // Implementación con Firebase (proyecto "bosconiago"): Authentication (correo/contraseña) + Firestore.
@@ -197,7 +234,7 @@ import {
   createUserWithEmailAndPassword, getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, type User,
 } from 'firebase/auth';
 import {
-  addDoc, collection, deleteDoc, doc, getDoc, getDocs, initializeFirestore, onSnapshot, persistentLocalCache,
+  addDoc, collection, deleteDoc, deleteField, doc, getDoc, getDocs, initializeFirestore, onSnapshot, persistentLocalCache,
   persistentMultipleTabManager, query, runTransaction, serverTimestamp, setDoc, updateDoc, where, type Unsubscribe,
 } from 'firebase/firestore';
 
@@ -226,9 +263,10 @@ interface Vivo {
   lugares: Lugar[];
   usuarios: Usuario[]; // solo administrador
   viajeActivo: Viaje | null;
+  viajeConductor: Viaje | null; // viaje que está haciendo el conductor
 }
 const CONFIG_INICIAL: Config = { comision_fija: 300, comision_viaje: 500, tarifas: TARIFAS_INICIALES, recarga_auto: RECARGA_AUTO_INICIAL };
-const vivo: Vivo = { user: undefined, usuario: undefined, esAdmin: false, config: CONFIG_INICIAL, lugares: [], usuarios: [], viajeActivo: null };
+const vivo: Vivo = { user: undefined, usuario: undefined, esAdmin: false, config: CONFIG_INICIAL, lugares: [], usuarios: [], viajeActivo: null, viajeConductor: null };
 const oyentes = new Set<() => void>();
 let quitarEscuchas: Unsubscribe[] = [];
 let listo: Promise<void>;
@@ -255,6 +293,7 @@ onAuthStateChanged(auth, async (user) => {
   vivo.esAdmin = false;
   vivo.usuarios = [];
   vivo.viajeActivo = null;
+  vivo.viajeConductor = null;
   if (!user) { marcarListo(); avisar(); return; }
   nuevoListo();
   try { vivo.esAdmin = (await getDoc(doc(db, 'admins', user.uid))).exists(); } catch { vivo.esAdmin = false; }
@@ -276,6 +315,10 @@ onAuthStateChanged(auth, async (user) => {
   }, () => undefined));
   quitarEscuchas.push(onSnapshot(query(collection(db, 'viajes'), where('pasajero_id', '==', user.uid), where('estado', 'in', ESTADOS_ACTIVOS)), (s) => {
     vivo.viajeActivo = s.docs.length ? conId<Viaje>(s.docs[0]) : null;
+    avisar();
+  }, () => undefined));
+  quitarEscuchas.push(onSnapshot(query(collection(db, 'viajes'), where('conductor_id', '==', user.uid), where('estado', 'in', ['aceptado', 'en_curso'])), (s) => {
+    vivo.viajeConductor = s.docs.length ? conId<Viaje>(s.docs[0]) : null;
     avisar();
   }, () => undefined));
   if (vivo.esAdmin) {
@@ -441,7 +484,32 @@ export async function cambiarEnLinea(id: string, enLinea: boolean) {
     if (u?.estado_conductor !== 'aprobado') throw new Error('Su cuenta aún no está aprobada.');
     if ((u.saldo ?? 0) < comisionDe(vivo.config, u.vehiculo?.tipo)) throw new Error('No tiene saldo suficiente. Recargue para conectarse.');
   }
-  try { await updateDoc(doc(db, 'usuarios', id), { en_linea: enLinea }); } catch (e) { throw mensajeError(e); }
+  try {
+    await updateDoc(doc(db, 'usuarios', id), { en_linea: enLinea });
+    if (!enLinea) await setDoc(doc(db, 'ubicaciones', id), { en_linea: false }, { merge: true }).catch(() => undefined);
+  } catch (e) { throw mensajeError(e); }
+}
+
+// El conductor conectado va dejando su posición para que los pasajeros lo vean en el mapa.
+export async function guardarUbicacion(conductor: Usuario, p: { lat: number; lng: number }, enLinea: boolean) {
+  if (!conductor.vehiculo) return;
+  await setDoc(doc(db, 'ubicaciones', conductor.id), {
+    lat: Math.round(p.lat * 1e6) / 1e6, lng: Math.round(p.lng * 1e6) / 1e6, tipo: conductor.vehiculo.tipo, en_linea: enLinea, t: Date.now(),
+  });
+}
+
+// Conductores conectados (para pintarlos en el mapa del pasajero). Solo los que se movieron en los últimos 5 minutos.
+export function escucharConductores(f: (l: UbicacionConductor[]) => void): () => void {
+  return onSnapshot(query(collection(db, 'ubicaciones'), where('en_linea', '==', true)),
+    (s) => f(s.docs.map((d) => conId<UbicacionConductor>(d)).filter((u) => Date.now() - u.t < 5 * 60 * 1000)), () => f([]));
+}
+
+export function escucharUbicacion(conductorId: string, f: (u: UbicacionConductor | null) => void): () => void {
+  return onSnapshot(doc(db, 'ubicaciones', conductorId), (s) => f(s.exists() ? conId<UbicacionConductor>(s) : null), () => f(null));
+}
+
+export function escucharUsuario(id: string, f: (u: Usuario | null) => void): () => void {
+  return onSnapshot(doc(db, 'usuarios', id), (s) => f(s.exists() ? conId<Usuario>(s) : null), () => f(null));
 }
 
 // ---------- Viajes ----------
@@ -489,6 +557,109 @@ export async function cambiarOferta(viajeId: string, precio: number) {
 
 export async function cancelarViaje(viajeId: string, por: 'pasajero' | 'conductor' | 'admin') {
   try { await updateDoc(doc(db, 'viajes', viajeId), { estado: 'cancelado', cancelado_por: por }); } catch (e) { throw mensajeError(e); }
+}
+
+export async function leerViaje(id: string): Promise<Viaje | null> {
+  try { const s = await getDoc(doc(db, 'viajes', id)); return s.exists() ? conId<Viaje>(s) : null; } catch { return null; }
+}
+
+export async function viajeDelConductor(): Promise<Viaje | null> {
+  await listo;
+  return vivo.viajeConductor;
+}
+
+// ---------- Solicitudes y ofertas (regateo) ----------
+
+// Solicitudes que están buscando conductor para un tipo de vehículo.
+export function escucharSolicitudes(tipo: TipoVehiculo, f: (l: Viaje[]) => void): () => void {
+  return onSnapshot(query(collection(db, 'viajes'), where('estado', '==', 'buscando'), where('tipo_vehiculo', '==', tipo)),
+    (s) => f(s.docs.map((d) => conId<Viaje>(d)).sort((a, b) => b.creado - a.creado)), () => f([]));
+}
+
+export function escucharOfertas(viajeId: string, f: (l: Oferta[]) => void): () => void {
+  return onSnapshot(collection(db, 'viajes', viajeId, 'ofertas'),
+    (s) => f(s.docs.map((d) => conId<Oferta>(d)).sort((a, b) => a.precio - b.precio)), () => f([]));
+}
+
+export function escucharMiOferta(viajeId: string, conductorId: string, f: (o: Oferta | null) => void): () => void {
+  return onSnapshot(doc(db, 'viajes', viajeId, 'ofertas', conductorId), (s) => f(s.exists() ? conId<Oferta>(s) : null), () => f(null));
+}
+
+// El conductor acepta el precio del pasajero o le propone otro. El pasajero escoge entre las ofertas.
+export async function enviarOferta(v: Viaje, c: Usuario, precio: number, distanciaM?: number) {
+  if (!c.vehiculo) throw new Error('Su cuenta no tiene vehículo.');
+  if (vivo.viajeConductor) throw new Error('Termine primero el viaje que tiene.');
+  if ((c.saldo ?? 0) < comisionDe(vivo.config, c.vehiculo.tipo)) throw new Error('No tiene saldo suficiente. Recargue para ofrecer viajes.');
+  if (!Number.isFinite(precio) || precio < 1000) throw new Error('Escriba un precio válido.');
+  try {
+    await setDoc(doc(db, 'viajes', v.id, 'ofertas', c.id), limpiar({
+      conductor_id: c.id, nombre: c.nombre, telefono: c.telefono, tipo: c.vehiculo.tipo, placa: c.vehiculo.placa,
+      marca: c.vehiculo.marca, color: c.vehiculo.color, precio: Math.round(precio),
+      distancia_m: distanciaM != null ? Math.round(distanciaM) : undefined, creado: Date.now(),
+    }));
+  } catch (e) { throw mensajeError(e); }
+}
+
+export async function retirarOferta(viajeId: string, conductorId: string) {
+  try { await deleteDoc(doc(db, 'viajes', viajeId, 'ofertas', conductorId)); } catch (e) { throw mensajeError(e); }
+}
+
+// El pasajero escoge una oferta: el viaje queda asignado a ese conductor con ese precio.
+export async function escogerOferta(v: Viaje, o: Oferta) {
+  if (Date.now() - o.creado > VIGENCIA_OFERTA_MS) throw new Error('Esa oferta ya venció. Espere otra.');
+  try {
+    await runTransaction(db, async (t) => {
+      const ref = doc(db, 'viajes', v.id);
+      const s = await t.get(ref);
+      if (!s.exists() || s.data().estado !== 'buscando') throw new Error('Este viaje ya no está buscando conductor.');
+      const so = await t.get(doc(db, 'viajes', v.id, 'ofertas', o.conductor_id));
+      if (!so.exists()) throw new Error('El conductor retiró su oferta.');
+      t.update(ref, {
+        estado: 'aceptado', conductor_id: o.conductor_id, precio_final: so.data().precio, aceptado: Date.now(),
+        conductor: { nombre: o.nombre, telefono: o.telefono, tipo: o.tipo, placa: o.placa, marca: o.marca, color: o.color },
+      });
+    });
+  } catch (e) { throw mensajeError(e); }
+}
+
+export async function marcarLlegada(v: Viaje) {
+  try { await updateDoc(doc(db, 'viajes', v.id), { llego: Date.now() }); } catch (e) { throw mensajeError(e); }
+}
+
+// Empieza el viaje: se descuenta la comisión del saldo del conductor (todo junto, o nada).
+export async function iniciarViaje(v: Viaje, c: Usuario) {
+  const comision = comisionDe(vivo.config, v.tipo_vehiculo);
+  try {
+    await runTransaction(db, async (t) => {
+      const refV = doc(db, 'viajes', v.id);
+      const refU = doc(db, 'usuarios', c.id);
+      const [sv, su] = [await t.get(refV), await t.get(refU)];
+      if (!sv.exists() || sv.data().estado !== 'aceptado' || sv.data().conductor_id !== c.id) throw new Error('Este viaje ya no está asignado a usted.');
+      const saldo = (Number(su.data()?.saldo) || 0) - comision;
+      if (saldo < 0) throw new Error('No tiene saldo para la comisión. Recargue.');
+      t.update(refV, { estado: 'en_curso', iniciado: Date.now(), comision });
+      t.update(refU, { saldo });
+      t.set(doc(collection(db, 'movimientos_saldo')), {
+        conductor_id: c.id, tipo: 'comision', valor: -comision, saldo_despues: saldo, fecha: Date.now(), por: c.nombre,
+        nota: `Viaje con ${v.pasajero_nombre}`, viaje_id: v.id,
+      });
+    });
+  } catch (e) { throw mensajeError(e); }
+}
+
+export async function terminarViaje(v: Viaje) {
+  try { await updateDoc(doc(db, 'viajes', v.id), { estado: 'terminado', terminado: Date.now() }); } catch (e) { throw mensajeError(e); }
+}
+
+// El conductor no puede ir: el viaje vuelve a buscar conductor (antes de empezar; no se cobra comisión).
+export async function soltarViaje(v: Viaje, conductorId: string) {
+  try {
+    await updateDoc(doc(db, 'viajes', v.id), {
+      estado: 'buscando', conductor_id: deleteField(), conductor: deleteField(), precio_final: deleteField(),
+      aceptado: deleteField(), llego: deleteField(),
+    });
+    await deleteDoc(doc(db, 'viajes', v.id, 'ofertas', conductorId)).catch(() => undefined);
+  } catch (e) { throw mensajeError(e); }
 }
 
 // ---------- Recargas con comprobante ----------

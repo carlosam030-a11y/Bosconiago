@@ -68,9 +68,21 @@ let sesion: google.maps.places.AutocompleteSessionToken | null = null;
 
 // Búsqueda de Google mientras se escribe (iglesias, tiendas, direcciones de Bosconia).
 // ampliado = buscar también en los pueblos cercanos (para el destino del viaje).
+// Lo ya buscado se guarda para no volver a pedirlo a Google (cada búsqueda cuenta en el tope diario de 300).
+const yaBuscado = new Map<string, ResultadoInternet[]>();
+
 export async function buscarEnInternet(texto: string, senal?: AbortSignal, ampliado = false): Promise<ResultadoInternet[]> {
   const q = texto.trim();
   if (q.length < 3) return [];
+  const clave = (ampliado ? 'a|' : 'b|') + normalizar(q);
+  const guardado = yaBuscado.get(clave);
+  if (guardado) return guardado;
+  const r = await buscarEnGoogle(q, senal, ampliado);
+  if (!senal?.aborted) yaBuscado.set(clave, r);
+  return r;
+}
+
+async function buscarEnGoogle(q: string, senal: AbortSignal | undefined, ampliado: boolean): Promise<ResultadoInternet[]> {
   await cargarGoogle();
   const { AutocompleteSuggestion, AutocompleteSessionToken } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary;
   sesion ??= new AutocompleteSessionToken();
@@ -80,7 +92,7 @@ export async function buscarEnInternet(texto: string, senal?: AbortSignal, ampli
   // 1) sitios y direcciones solo dentro de Bosconia; 2) si es destino, solo PUEBLOS cercanos (sin sitios de allá).
   const [aqui, pueblos] = await Promise.all([
     AutocompleteSuggestion.fetchAutocompleteSuggestions({ ...base, locationRestriction: cajaBosconia(RADIO_SERVICIO_KM) }),
-    ampliado
+    ampliado && q.length >= 4
       ? AutocompleteSuggestion.fetchAutocompleteSuggestions({ ...base, locationRestriction: cajaBosconia(RADIO_VIAJES_CARRO_KM), includedPrimaryTypes: ['(cities)'] })
           .catch(() => ({ suggestions: [] as google.maps.places.AutocompleteSuggestion[] }))
       : Promise.resolve({ suggestions: [] as google.maps.places.AutocompleteSuggestion[] }),

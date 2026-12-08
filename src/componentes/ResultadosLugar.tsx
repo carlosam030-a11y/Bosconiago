@@ -48,7 +48,7 @@ export default function ResultadosLugar({ texto, categoria = null, verRecientes 
         .then((r) => { if (!control.signal.aborted) setEnInternet(r); })
         .catch(() => { if (!control.signal.aborted) setFallo(true); })
         .finally(() => { if (!control.signal.aborted) setBuscando(false); });
-    }, 450);
+    }, 650);
     return () => { clearTimeout(t); control.abort(); };
   }, [buscar, ampliado]);
 

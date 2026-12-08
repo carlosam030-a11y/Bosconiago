@@ -4,6 +4,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { cargarGoogle } from '../lib/google';
 import { BOSCONIA, RADIO_SERVICIO_KM, type LatLng } from '../lib/geo';
+import type { TipoVehiculo } from '../lib/datos';
+
+// Vehículos que se pintan en el mapa (conductores conectados, o el conductor asignado).
+export interface VehiculoMapa { id: string; lat: number; lng: number; tipo: TipoVehiculo; destacado?: boolean }
 
 interface Props {
   origen?: LatLng | null;
@@ -14,6 +18,7 @@ interface Props {
   centro?: LatLng | null;
   alto?: string;
   relleno?: { arriba?: number; abajo?: number };
+  vehiculos?: VehiculoMapa[];
   children?: React.ReactNode;
 }
 
@@ -21,6 +26,18 @@ const SVG_ORIGEN = '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="2
 
 export function svgPinDestino(tamano = 40) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${tamano * 0.8}" height="${tamano}" viewBox="0 0 32 40"><path d="M16 1C7.7 1 1 7.6 1 15.8 1 26.9 16 39 16 39s15-12.1 15-23.2C31 7.6 24.3 1 16 1z" fill="#ffc21a" stroke="#111214" stroke-width="2.5"/><rect x="11" y="11" width="10" height="10" rx="1.5" fill="#111214"/></svg>`;
+}
+
+// Ícono del vehículo visto desde arriba: círculo negro con el dibujo en amarillo (el asignado, amarillo con negro).
+const DIBUJO: Record<TipoVehiculo, string> = {
+  moto: '<circle cx="11" cy="23" r="3.6"/><circle cx="25" cy="23" r="3.6"/><path d="M11 23l4.5-6h7l2.5 6M14 13h6l2 4"/>',
+  motocarro: '<path d="M12 22V12.5a2 2 0 0 1 2-2h10a2.5 2.5 0 0 1 2.5 2.5V22M12 16h14.5M12 22H7.5l2.5-5.5h2"/><circle cx="9" cy="24" r="2.6"/><circle cx="24" cy="24" r="2.6"/>',
+  carro: '<path d="M8 22v-4l2.5-6h15l2.5 6v4zM8 18h20"/><circle cx="12.5" cy="22.5" r="2.4"/><circle cx="23.5" cy="22.5" r="2.4"/>',
+};
+function svgVehiculo(tipo: TipoVehiculo, destacado = false) {
+  const fondo = destacado ? '#ffc21a' : '#111214';
+  const trazo = destacado ? '#111214' : '#ffc21a';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="${fondo}" stroke="#fff" stroke-width="2.5"/><g fill="none" stroke="${trazo}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -1)">${DIBUJO[tipo]}</g></svg>`;
 }
 
 const svgUrl = (svg: string) => 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
@@ -38,10 +55,11 @@ const ESTILO: google.maps.MapTypeStyle[] = [
   { featureType: 'transit', stylers: [{ visibility: 'off' }] },
 ];
 
-export default function Mapa({ origen, destino, alTocar, fijar, alMover, centro, alto = '46dvh', relleno, children }: Props) {
+export default function Mapa({ origen, destino, alTocar, fijar, alMover, centro, alto = '46dvh', relleno, vehiculos, children }: Props) {
   const caja = useRef<HTMLDivElement>(null);
   const mapa = useRef<google.maps.Map | null>(null);
   const dibujos = useRef<(google.maps.Marker | google.maps.Polyline)[]>([]);
+  const carros = useRef(new Map<string, { m: google.maps.Marker; clave: string }>());
   const tocar = useRef(alTocar);
   const mover = useRef(alMover);
   const [listo, setListo] = useState(false);
@@ -102,6 +120,26 @@ export default function Mapa({ origen, destino, alTocar, fijar, alMover, centro,
       m.panTo((a ?? b)!);
     }
   }, [listo, origen?.lat, origen?.lng, destino?.lat, destino?.lng, fijar]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Vehículos: se mueven sin borrar y volver a dibujar todo (se ve fluido).
+  useEffect(() => {
+    const m = mapa.current;
+    if (!listo || !m) return;
+    const vistos = new Set<string>();
+    for (const v of vehiculos ?? []) {
+      vistos.add(v.id);
+      const clave = v.tipo + (v.destacado ? '*' : '');
+      const actual = carros.current.get(v.id);
+      if (actual && actual.clave === clave) { actual.m.setPosition(v); continue; }
+      actual?.m.setMap(null);
+      const marca = new google.maps.Marker({
+        map: m, position: v, clickable: false, zIndex: v.destacado ? 20 : 5,
+        icon: { url: svgUrl(svgVehiculo(v.tipo, v.destacado)), anchor: new google.maps.Point(18, 18), scaledSize: new google.maps.Size(v.destacado ? 40 : 32, v.destacado ? 40 : 32) },
+      });
+      carros.current.set(v.id, { m: marca, clave });
+    }
+    for (const [id, c] of carros.current) if (!vistos.has(id)) { c.m.setMap(null); carros.current.delete(id); }
+  }, [listo, vehiculos]);
 
   return (
     <div className={`mapa ${moviendo ? 'mapa-moviendo' : ''}`} style={{ height: alto }}>

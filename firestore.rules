@@ -27,7 +27,9 @@ service cloud.firestore {
               && request.resource.data.saldo == 0 && request.resource.data.en_linea == false));
       allow update: if esAdmin()
         || (conSesion() && request.auth.uid == uid
-            && soloCambia(['en_linea', 'nombre', 'perfil', 'ubicacion'])
+            && soloCambia(['en_linea', 'nombre', 'perfil', 'ubicacion', 'saldo'])
+            // El conductor solo puede BAJAR su saldo (comisión al iniciar un viaje), nunca subirlo.
+            && request.resource.data.get('saldo', 0) <= resource.data.get('saldo', 0)
             && (request.resource.data.get('en_linea', false) != true
                 || (resource.data.estado_conductor == 'aprobado' && resource.data.saldo >= comisionPara(resource.data.get('vehiculo', {}).get('tipo', 'moto')))));
       allow delete: if esAdmin();
@@ -42,7 +44,17 @@ service cloud.firestore {
 
     match /movimientos_saldo/{id} {
       allow read: if esAdmin() || (conSesion() && resource.data.conductor_id == request.auth.uid);
-      allow write: if esAdmin();
+      // El conductor deja constancia de la comisión que se le descuenta al iniciar un viaje.
+      allow create: if esAdmin() || (conSesion() && request.resource.data.conductor_id == request.auth.uid
+        && request.resource.data.tipo == 'comision' && request.resource.data.valor < 0);
+      allow update, delete: if esAdmin();
+    }
+
+    // Dónde va cada conductor conectado (lo ven los pasajeros en el mapa).
+    match /ubicaciones/{uid} {
+      allow read: if conSesion();
+      allow write: if conSesion() && request.auth.uid == uid
+        && get(/databases/$(database)/documents/usuarios/$(uid)).data.get('estado_conductor', '') == 'aprobado';
     }
 
     // Recargas con comprobante: el conductor sube la suya; la revisa la función revisarRecarga (lectura con IA)
@@ -73,13 +85,49 @@ service cloud.firestore {
     }
 
     match /viajes/{id} {
+      function viaje() { return resource.data; }
+      function nuevo() { return request.resource.data; }
+      function yo() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
       allow read: if conSesion();
-      allow create: if conSesion() && request.resource.data.pasajero_id == request.auth.uid
-        && request.resource.data.estado == 'buscando';
+      allow create: if conSesion() && nuevo().pasajero_id == request.auth.uid && nuevo().estado == 'buscando';
       allow update: if esAdmin()
-        || (conSesion() && resource.data.pasajero_id == request.auth.uid
-            && soloCambia(['precio_ofrecido', 'estado', 'cancelado_por'])
-            && request.resource.data.estado in ['buscando', 'cancelado']);
+        // Pasajero: subir/bajar la oferta o cancelar mientras busca; cancelar antes de que empiece.
+        || (conSesion() && viaje().pasajero_id == request.auth.uid && viaje().estado == 'buscando'
+            && soloCambia(['precio_ofrecido', 'estado', 'cancelado_por']) && nuevo().estado in ['buscando', 'cancelado'])
+        || (conSesion() && viaje().pasajero_id == request.auth.uid && viaje().estado == 'aceptado'
+            && soloCambia(['estado', 'cancelado_por']) && nuevo().estado == 'cancelado')
+        // Pasajero escoge una oferta: el precio tiene que ser el de la oferta de ese conductor.
+        || (conSesion() && viaje().pasajero_id == request.auth.uid && viaje().estado == 'buscando'
+            && nuevo().estado == 'aceptado'
+            && soloCambia(['estado', 'conductor_id', 'conductor', 'precio_final', 'aceptado'])
+            && exists(/databases/$(database)/documents/viajes/$(id)/ofertas/$(nuevo().conductor_id))
+            && nuevo().precio_final == get(/databases/$(database)/documents/viajes/$(id)/ofertas/$(nuevo().conductor_id)).data.precio)
+        // Conductor asignado: llegó, soltar el viaje (vuelve a buscar), iniciar (con comisión) y terminar.
+        || (conSesion() && viaje().get('conductor_id', '') == request.auth.uid && (
+              (viaje().estado == 'aceptado' && soloCambia(['llego']))
+              || (viaje().estado == 'aceptado' && nuevo().estado == 'buscando'
+                  && soloCambia(['estado', 'conductor_id', 'conductor', 'precio_final', 'aceptado', 'llego']))
+              || (viaje().estado == 'aceptado' && nuevo().estado == 'en_curso'
+                  && soloCambia(['estado', 'iniciado', 'comision'])
+                  && nuevo().comision == comisionPara(viaje().tipo_vehiculo)
+                  && getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.saldo
+                     == get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.saldo - nuevo().comision)
+              || (viaje().estado == 'en_curso' && nuevo().estado == 'terminado' && soloCambia(['estado', 'terminado']))
+           ));
+
+      // Ofertas de los conductores (una por conductor; el id es el del conductor).
+      match /ofertas/{cid} {
+        allow read: if conSesion();
+        allow create, update: if conSesion() && request.auth.uid == cid
+          && get(/databases/$(database)/documents/viajes/$(id)).data.estado == 'buscando'
+          && yo().get('estado_conductor', '') == 'aprobado' && yo().get('en_linea', false) == true
+          && yo().vehiculo.tipo == get(/databases/$(database)/documents/viajes/$(id)).data.tipo_vehiculo
+          && yo().get('saldo', 0) >= comisionPara(yo().vehiculo.tipo)
+          && request.resource.data.conductor_id == cid
+          && request.resource.data.precio is number && request.resource.data.precio >= 1000;
+        allow delete: if esAdmin() || (conSesion() && (request.auth.uid == cid
+          || get(/databases/$(database)/documents/viajes/$(id)).data.pasajero_id == request.auth.uid));
+      }
     }
   }
 }

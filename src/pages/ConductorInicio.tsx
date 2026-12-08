@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Wallet, Clock, Radio, XCircle, Plus } from 'lucide-react';
-import { cambiarEnLinea, comisionDe, leerConfig, movimientosDe, pesos } from '../lib/datos';
+import { cambiarEnLinea, comisionDe, leerConfig, movimientosDe, pesos, viajeDelConductor } from '../lib/datos';
+import { pantallaEncendida } from '../lib/avisos';
+import { useGpsConductor } from '../lib/vivos';
+import { Solicitudes, ViajeConductor } from './ConductorViaje';
 import { useDatos, useSesion } from '../lib/sesion';
 import PerfilConductor from '../componentes/PerfilConductor';
 import { MisRecargas, VentanaRecargar } from '../componentes/Recargar';
@@ -12,8 +15,14 @@ export default function ConductorInicio() {
   const movimientos = useDatos(() => movimientosDe(usuario?.id ?? ''), [usuario?.id]);
   const [error, setError] = useState('');
   const [recargar, setRecargar] = useState(false);
+  const viaje = useDatos(viajeDelConductor);
+  const enLinea = !!usuario?.en_linea;
+  // El GPS corre mientras está conectado o haciendo un viaje (así el pasajero lo ve acercarse).
+  const pos = useGpsConductor(usuario, enLinea || !!viaje, enLinea);
+  useEffect(() => { void pantallaEncendida(enLinea || !!viaje); return () => { void pantallaEncendida(false); }; }, [enLinea, viaje]);
 
   if (!usuario) return null;
+  if (viaje && config) return <ViajeConductor viaje={viaje} conductor={usuario} pos={pos} config={config} />;
   const estado = usuario.estado_conductor ?? 'pendiente';
   const saldo = usuario.saldo ?? 0;
   const comision = config ? comisionDe(config, usuario.vehiculo?.tipo) : 0;
@@ -68,9 +77,10 @@ export default function ConductorInicio() {
           {error && <Aviso tipo="error">{error}</Aviso>}
 
           <div className="subtitulo">Solicitudes cercanas</div>
-          <section className="tarjeta vacio">
-            {usuario.en_linea ? 'Esperando solicitudes… (las solicitudes llegan en el próximo paso)' : 'Conéctese para ver las solicitudes de viaje.'}
-          </section>
+          {usuario.en_linea && config
+            ? <Solicitudes conductor={usuario} pos={pos} config={config} />
+            : <section className="tarjeta vacio">Conéctese para ver las solicitudes de viaje.</section>}
+          {usuario.en_linea && !pos && <Aviso tipo="alerta">Active el GPS del celular para ver las solicitudes más cercanas y para que los pasajeros lo vean en el mapa.</Aviso>}
 
           <MisRecargas conductorId={usuario.id} />
 
@@ -81,7 +91,7 @@ export default function ConductorInicio() {
                 {movimientos.slice(0, 10).map((m) => (
                   <div key={m.id} className="fila-mov">
                     <div>
-                      <strong>{m.tipo === 'recarga' ? 'Recarga' : m.tipo === 'comision' ? 'Comisión' : 'Ajuste'}</strong>
+                      <strong>{m.tipo === 'recarga' ? 'Recarga' : m.tipo === 'comision' ? 'Comisión' : 'Ajuste'}{m.nota && m.tipo === 'comision' ? ` · ${m.nota}` : ''}</strong>
                       <small>{new Date(m.fecha).toLocaleString('es-CO', { dateStyle: 'short', timeStyle: 'short' })}</small>
                     </div>
                     <span className={m.valor >= 0 ? 'color-verde' : 'color-rojo'}>{m.valor >= 0 ? '+' : ''}{pesos(m.valor)}</span>

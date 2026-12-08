@@ -405,3 +405,45 @@ input, textarea, select { font: inherit; color: inherit; }
 .opcion-vehiculo:disabled { opacity: .45; }
 .precio-convenir { font-size: .85rem !important; color: var(--texto-suave); }
 .chips input.hora { border: 1.5px solid var(--tinta); border-radius: 999px; padding: 6px 12px; font-weight: 700; background: var(--blanco); }
+
+/* ---------- Viaje: solicitudes, ofertas y viaje en curso ---------- */
+.centrado { text-align: center; }
+.lista-solicitudes { display: flex; flex-direction: column; gap: 12px; }
+.solicitud { display: flex; flex-direction: column; gap: 10px; border: 2px solid transparent; }
+.solicitud-ofertada { border-color: var(--acento); }
+.solicitud-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.solicitud-cabeza > div:first-child { display: flex; flex-direction: column; }
+.solicitud-cabeza small { color: var(--texto-suave); font-size: .8rem; }
+.solicitud-precio { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+.ruta-mini { display: flex; flex-direction: column; gap: 6px; font-size: .9rem; }
+.ruta-mini > div { display: flex; align-items: center; gap: 8px; }
+.ruta-mini .marca-a, .ruta-mini .marca-b { flex: none; }
+.solicitud-datos { display: flex; flex-wrap: wrap; gap: 6px; }
+.solicitud-datos span { display: inline-flex; align-items: center; gap: 5px; background: var(--gris); border-radius: 999px; padding: 5px 10px; font-size: .8rem; font-weight: 700; }
+.solicitud-nota { font-size: .88rem; color: var(--tinta-2); font-style: italic; }
+.solicitud-enviada { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--acento-claro); border-radius: 12px; padding: 10px 12px; font-size: .86rem; }
+.solicitud-enviada .boton { width: auto; flex: none; }
+.contraoferta { display: flex; flex-direction: column; gap: 10px; }
+.contraoferta .oferta-control input { width: 100%; text-align: center; font-size: 1.5rem; font-weight: 800; border: 0; background: transparent; outline: none; }
+.oferta-conductor { display: flex; flex-direction: column; gap: 12px; position: relative; overflow: hidden; padding-top: 18px; }
+.oferta-tiempo { position: absolute; top: 0; left: 0; right: 0; height: 4px; background: var(--gris); }
+.oferta-tiempo span { display: block; height: 100%; background: var(--acento); transition: width 1s linear; }
+.oferta-conductor .perfil-cabeza { align-items: center; }
+.oferta-valor { margin-left: auto; text-align: right; display: flex; flex-direction: column; }
+.oferta-valor strong { font-size: 1.35rem; font-weight: 800; white-space: nowrap; }
+.oferta-valor small { font-size: .72rem; color: var(--acento-oscuro); font-weight: 700; }
+.estado-viaje { display: flex; flex-direction: column; gap: 4px; background: var(--tinta); color: #fff; border-radius: var(--radio); padding: 16px 18px; }
+.estado-viaje h2 { font-size: 1.15rem; font-weight: 800; }
+.estado-viaje small, .estado-viaje span { color: rgba(255,255,255,.78); font-size: .88rem; }
+.estado-viaje .apagado { color: rgba(255,255,255,.78); }
+.estado-llego { background: var(--acento); color: var(--tinta); animation: latido 1.6s ease-in-out 3; }
+.estado-llego span { color: var(--tinta-2); }
+.cobro { display: flex; justify-content: space-around; gap: 10px; text-align: center; }
+.cobro > div { display: flex; flex-direction: column; gap: 2px; }
+.cobro small { color: var(--texto-suave); font-size: .78rem; }
+.cobro strong { font-size: 1.15rem; font-weight: 800; }
+.contacto { display: flex; gap: 8px; }
+.contacto .boton { flex: 1; padding: 12px 8px; font-size: .9rem; }
+.placa-grande { font-size: 1.05rem; padding: 4px 10px; }
+.boton-rojo-suave { background: var(--rojo-claro); color: var(--rojo); border: 0; }
+.oferta-conductor .botones-paso { grid-template-columns: auto auto 1fr; }
