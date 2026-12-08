@@ -80,7 +80,7 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
 - Ingreso y Registro (pasajero o conductor; el conductor registra su vehículo y queda "en revisión").
 - Registro de conductor en 4 pasos (Carlos 2026-12-08): 1) nombre, celular, cédula, dirección donde vive, clave;
   2) vehículo (tipo, placa, modelo, marca, color) + foto del vehículo y de la placa; 3) foto suya (de frente),
-  cédula frente (obligatorias), cédula atrás (opcional) y documentos OPCIONALES con fecha de vencimiento: licencia,
+  cédula frente y cédula atrás (obligatorias; Carlos 2026-12-08: como Uber/inDrive) y documentos OPCIONALES con fecha de vencimiento: licencia,
   SOAT y tecnomecánica (Carlos 2026-12-08: dejar registrar con o sin ellos; después se decide cómo lo ve el pasajero); 4) "Sobre mí" (descripción corta con atajos) y
   vista previa de cómo lo verá el pasajero. Fotos comprimidas (`src/lib/fotos.ts`); `PerfilConductor.tsx` muestra el
   perfil (pasajero: foto, nombre, vehículo, placa, descripción, foto del vehículo; admin `completo`: + documentos).

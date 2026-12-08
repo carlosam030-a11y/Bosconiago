@@ -60,7 +60,7 @@ export default function Registro() {
       if (!d.marca.trim() || !d.color.trim()) return 'Escriba la marca y el color.';
       if (!fotos.vehiculo || !fotos.placa) return 'Tome la foto del vehículo y la de la placa.';
     }
-    if (paso === 3 && (!fotos.perfil || !fotos.cedula)) return 'Tome la foto suya y la de la cédula por delante.';
+    if (paso === 3 && (!fotos.perfil || !fotos.cedula || !fotos.cedula_reverso)) return 'Tome la foto suya y las de la cédula por delante y por detrás.';
     if (paso === 4 && d.descripcion.trim().length < 15) return 'Escriba unas palabras sobre usted (mínimo una frase).';
     return '';
   }
@@ -213,7 +213,7 @@ export default function Registro() {
             <div className="fotos-grid">
               <CampoFoto etiqueta="Foto suya (de frente)" obligatoria redonda camara="user" soloCamara {...foto('perfil')} />
               <CampoFoto etiqueta="Cédula por delante" obligatoria camara="environment" {...foto('cedula')} />
-              <CampoFoto etiqueta="Cédula por detrás" camara="environment" {...foto('cedula_reverso')} />
+              <CampoFoto etiqueta="Cédula por detrás" obligatoria camara="environment" {...foto('cedula_reverso')} />
             </div>
             <small className="apagado">Las marcadas con * son obligatorias. La foto suya se toma en el momento con la cámara: de frente, sin gafas oscuras ni gorra. Tome la cédula sobre una mesa, que se lean bien el nombre y el número.</small>
 

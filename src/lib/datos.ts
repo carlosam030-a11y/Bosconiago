@@ -433,6 +433,7 @@ export async function registrar(d: DatosRegistro): Promise<void> {
     const p = d.perfil;
     if (!p || p.cedula.replace(/\D/g, '').length < 6) throw new Error('Escriba su número de cédula.');
     if (p.direccion.trim().length < 5) throw new Error('Escriba la dirección donde vive.');
+    if (!p.fotos?.cedula || !p.fotos?.cedula_reverso) throw new Error('Faltan las fotos de la cédula por delante y por detrás.');
     if (!p.barrio?.trim()) throw new Error('Escriba el barrio donde vive.');
     const ct = p.contacto;
     if (!ct || ct.nombre.trim().length < 3 || limpiarTelefono(ct.telefono).length !== 10) throw new Error('Escriba el nombre y el celular de un familiar o conocido.');
