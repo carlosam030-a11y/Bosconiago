@@ -953,6 +953,12 @@ export const NOMBRE_FOTO: Record<keyof FotosConductor, string> = {
   vehiculo: 'foto del vehículo', placa: 'foto de la placa',
 };
 
+// "keila maria" → "Keila" (el primer nombre con mayúscula inicial).
+export function primerNombre(nombre: string): string {
+  const n = nombre.trim().split(/\s+/)[0] ?? '';
+  return n.charAt(0).toUpperCase() + n.slice(1).toLowerCase();
+}
+
 export function pesos(v: number): string {
   return '$' + Math.round(v).toLocaleString('es-CO');
 }

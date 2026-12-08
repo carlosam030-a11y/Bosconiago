@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Gift, ChevronRight, Clock, Crosshair, MessageCircle, Minus, Phone, Plus, Search, X } from 'lucide-react';
 import {
-  cambiarOferta, cancelarViaje, escogerOferta, guardarReciente, leerViaje, NOMBRE_PAGO, SERVICIO, leerConfig, leerRecientes, listarLugares,
+  cambiarOferta, cancelarViaje, primerNombre, escogerOferta, guardarReciente, leerViaje, NOMBRE_PAGO, SERVICIO, leerConfig, leerRecientes, listarLugares,
   NOMBRE_VEHICULO, pedirViaje, pesos, viajeActivoDe, VIGENCIA_OFERTA_MS,
   type MetodoPago, type Oferta, type Punto, type TipoVehiculo, type UbicacionConductor, type Viaje,
 } from '../lib/datos';
@@ -192,7 +192,7 @@ function PedirViaje() {
         <main className="contenido">
           {!escribiendo && (
             <div className="titulo-inicio">
-              <span>Hola, {usuario?.nombre.split(' ')[0]}</span>
+              <span>Hola, {primerNombre(usuario?.nombre ?? '')}</span>
               <h1>¿A dónde vas?</h1>
             </div>
           )}

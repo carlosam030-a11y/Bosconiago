@@ -3,7 +3,7 @@
 // Versículos cortos de la Reina-Valera 1909 (dominio público). Se escoge uno distinto cada día.
 import { useState } from 'react';
 import { Sun, Sunset, Moon } from 'lucide-react';
-import type { Rol } from '../lib/datos';
+import { primerNombre, type Rol } from '../lib/datos';
 
 const VERSICULOS: { texto: string; cita: string }[] = [
   { texto: 'Jehová te bendiga, y te guarde.', cita: 'Números 6:24' },
@@ -20,7 +20,7 @@ const MENSAJE: Record<'pasajero' | 'conductor', { titulo: string; texto: string;
   pasajero: {
     titulo: '¿A dónde vas hoy?',
     texto: 'Que Dios te acompañe y te guarde hoy.',
-    boton: '¿A dónde vamos?',
+    boton: 'Continuar',
   },
   conductor: {
     titulo: 'Que Dios bendiga tu día',
@@ -57,7 +57,7 @@ export default function Bendicion({ usuarioId, nombre, rol }: { usuarioId: strin
     <div className="ventana-fondo" onClick={cerrar}>
       <div className="ventana bendicion" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Saludo del día">
         <span className="bendicion-icono"><Icono size={30} /></span>
-        <p className="bendicion-saludo">{saludo}, {nombre.split(' ')[0]}</p>
+        <p className="bendicion-saludo">{saludo}, {primerNombre(nombre)}</p>
         <h2>{m.titulo}</h2>
         <p>{m.texto}</p>
         <blockquote>

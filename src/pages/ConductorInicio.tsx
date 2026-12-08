@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Clock, XCircle, Plus } from 'lucide-react';
-import { cambiarEnLinea, comisionDe, leerConfig, leerViaje, movimientosDe, pesos, viajeDelConductor, type Viaje } from '../lib/datos';
+import { primerNombre, cambiarEnLinea, comisionDe, leerConfig, leerViaje, movimientosDe, pesos, viajeDelConductor, type Viaje } from '../lib/datos';
 import { Calificar, Promedio } from '../componentes/Estrellas';
 import { pantallaEncendida } from '../lib/avisos';
 import { useGpsConductor } from '../lib/vivos';
@@ -51,7 +51,7 @@ export default function ConductorInicio() {
     <Pantalla>
       <header className="cabecera-conductor">
         <div className="fila">
-          <span>Hola, <strong>{usuario.nombre.split(' ')[0]}</strong></span>
+          <span>Hola, <strong>{primerNombre(usuario.nombre)}</strong></span>
           <span className="apagado-claro"><Promedio usuario={usuario} nuevo="Conductor nuevo" /></span>
         </div>
         {estado === 'aprobado' && (

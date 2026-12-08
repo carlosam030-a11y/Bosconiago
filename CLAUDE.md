@@ -140,7 +140,7 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
 
 ## Saludo con bendición (Carlos 2026-12-08) — `src/componentes/Bendicion.tsx`
 - La PRIMERA vez que cada usuario abre la app en el día (localStorage por usuario y fecha de Colombia): "Buenos días/tardes/
-  noches, <nombre>". MUY CORTO (Carlos): pasajero "¿A dónde vas hoy? Que Dios te acompañe y te guarde hoy."; conductor "Que Dios
+  noches, <nombre>". MUY CORTO (Carlos): pasajero "¿A dónde vas hoy? Que Dios te acompañe y te guarde hoy." (botón "Continuar"; NUNCA "¿A dónde vamos?", siempre "¿A dónde vas?"); conductor "Que Dios
   bendiga tu día. Que Dios te bendiga en cada carrera y guarde a tu familia." + un versículo cortico distinto cada día
   (Reina-Valera 1909, dominio público). El administrador no lo ve.
 
