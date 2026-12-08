@@ -5,11 +5,11 @@
 // 4) Confirmar: vehículo, precio ofrecido (regateo), referencia y nota para el conductor.
 // 5) Esperando: buscando conductor, subir la oferta o cancelar.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, CheckCircle2, Gift, ChevronRight, Clock, Crosshair, MessageCircle, Minus, Phone, Plus, Search, X } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Gift, ChevronRight, Clock, Crosshair, MessageCircle, Minus, Package, Phone, Plus, Search, X } from 'lucide-react';
 import {
   cambiarOferta, cancelarViaje, primerNombre, escogerOferta, guardarReciente, leerViaje, NOMBRE_PAGO, SERVICIO, leerConfig, leerRecientes, listarLugares,
   NOMBRE_VEHICULO, pedirViaje, pesos, viajeActivoDe, VIGENCIA_OFERTA_MS,
-  type MetodoPago, type Oferta, type Punto, type TipoVehiculo, type UbicacionConductor, type Viaje,
+  type MetodoPago, type Oferta, type Servicio, type Punto, type TipoVehiculo, type UbicacionConductor, type Viaje,
 } from '../lib/datos';
 import { alcanzaMoto, BOSCONIA, RADIO_DESTINOS_KM, dentroDeBosconia, destinoPermitido, distanciaKm, distanciaPorCalleKm, precioSugerido, textoDistancia, type LatLng } from '../lib/geo';
 import { enlaceLlamar, enlaceWhatsapp, sonar } from '../lib/avisos';
@@ -55,7 +55,7 @@ export default function PasajeroInicio() {
     <>
       <PedirViaje />
       {cierre && (
-        <Ventana titulo={cierre.estado === 'terminado' ? 'Llegó a su destino' : 'Viaje cancelado'} alCerrar={() => setCierre(null)}>
+        <Ventana titulo={cierre.estado === 'terminado' ? (cierre.servicio === 'domicilio' ? 'Domicilio entregado' : 'Llegó a su destino') : cierre.servicio === 'domicilio' ? 'Domicilio cancelado' : 'Viaje cancelado'} alCerrar={() => setCierre(null)}>
           <div className="formulario centrado">
             {cierre.estado === 'terminado' ? (
               <>
@@ -120,6 +120,7 @@ function PedirViaje() {
   const { gps, estado: estadoGps, leer: leerGps } = useGps();
   const lugares = useDatos(listarLugares) ?? [];
   const [vista, setVista] = useState<Vista>('inicio');
+  const [modo, setModo] = useState<Servicio>('viaje'); // viaje de personas o domicilio
   const [origen, setOrigen] = useState<Punto | null>(null);
   const [destino, setDestino] = useState<Punto | null>(null);
   const [campo, setCampo] = useState<Campo>('destino');
@@ -170,7 +171,7 @@ function PedirViaje() {
   }
 
   if (vista === 'confirmar' && origen && destino) {
-    return <Confirmar origen={origen} destino={destino}
+    return <Confirmar origen={origen} destino={destino} domicilio={modo === 'domicilio'}
       alCambiarReferencia={(r) => setOrigen({ ...origen, referencia: r })}
       alEditar={(c) => { setCampo(c); setVista('buscar'); }}
       alVolver={() => setVista('inicio')} />;
@@ -193,12 +194,22 @@ function PedirViaje() {
           {!escribiendo && (
             <div className="titulo-inicio">
               <span>Hola, {primerNombre(usuario?.nombre ?? '')}</span>
-              <h1>¿A dónde vas?</h1>
+              <h1>{modo === 'domicilio' ? '¿A dónde va el domicilio?' : '¿A dónde vas?'}</h1>
+            </div>
+          )}
+          {!escribiendo && (
+            <div className="selector-modo" role="tablist" aria-label="Qué necesita">
+              <button role="tab" aria-selected={modo === 'viaje'} className={modo === 'viaje' ? 'activo' : ''} onClick={() => setModo('viaje')}>
+                <IconoVehiculo tipo="moto" tamano={20} /> Viaje
+              </button>
+              <button role="tab" aria-selected={modo === 'domicilio'} className={modo === 'domicilio' ? 'activo' : ''} onClick={() => setModo('domicilio')}>
+                <Package size={20} /> Domicilio
+              </button>
             </div>
           )}
           <div className={`campo-destino ${escribiendo ? 'activo' : ''}`}>
             <Search size={22} />
-            <input value={texto} placeholder="Escriba el sitio o la dirección" enterKeyHint="search" autoComplete="off" aria-label="¿A dónde vas?"
+            <input value={texto} placeholder={modo === 'domicilio' ? 'Escriba a dónde se entrega' : 'Escriba el sitio o la dirección'} enterKeyHint="search" autoComplete="off" aria-label="¿A dónde vas?"
               onFocus={() => setEnfocado(true)} onBlur={() => { if (!texto) setEnfocado(false); }}
               onChange={(e) => setTexto(e.target.value)} />
             {escribiendo && (
@@ -209,7 +220,7 @@ function PedirViaje() {
           </div>
           <button className="origen-linea" onClick={() => { setCampo('origen'); setVista('buscar'); }}>
             <span className="marca-a" />
-            <span>Lo recogemos en <strong>{origen?.nombre === 'Mi ubicación actual' ? 'su ubicación actual' : origen?.nombre ?? (estadoGps === 'buscando' ? 'buscando su ubicación…' : 'toque para escoger')}</strong></span>
+            <span>{modo === 'domicilio' ? 'Se recoge en' : 'Lo recogemos en'} <strong>{origen?.nombre === 'Mi ubicación actual' ? 'su ubicación actual' : origen?.nombre ?? (estadoGps === 'buscando' ? 'buscando su ubicación…' : 'toque para escoger')}</strong></span>
             <span className="enlace-suave">Cambiar</span>
           </button>
 
@@ -290,8 +301,8 @@ function FijarEnMapa({ campo, inicial, punto, alCancelar, alConfirmar }: {
 
 // ---------- Confirmar viaje ----------
 
-function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }: {
-  origen: Punto; destino: Punto; alCambiarReferencia: (r: string) => void; alEditar: (c: Campo) => void; alVolver: () => void;
+function Confirmar({ origen, destino, domicilio = false, alCambiarReferencia, alEditar, alVolver }: {
+  origen: Punto; destino: Punto; domicilio?: boolean; alCambiarReferencia: (r: string) => void; alEditar: (c: Campo) => void; alVolver: () => void;
 }) {
   const { usuario } = useSesion();
   const config = useDatos(leerConfig);
@@ -299,7 +310,10 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
   const enElPueblo = dentroDeBosconia(destino);
   const radioMoto = config?.radio_moto_km ?? RADIO_DESTINOS_KM;
   const llegaMoto = alcanzaMoto(destino, radioMoto);
-  const disponible = (t: TipoVehiculo) => (SERVICIO[t] === 'viaje' ? !enElPueblo : llegaMoto);
+  const disponible = (t: TipoVehiculo) => (SERVICIO[t] === 'viaje' ? !enElPueblo && !domicilio : llegaMoto);
+  const [queLleva, setQueLleva] = useState('');
+  const [recibe, setRecibe] = useState('');
+  const [recibeTel, setRecibeTel] = useState('');
   const [tipo, setTipo] = useState<TipoVehiculo>(() => (llegaMoto ? 'moto' : 'carro'));
   const [oferta, setOferta] = useState<number | null>(null);
   const [pasajeros, setPasajeros] = useState(1);
@@ -311,7 +325,7 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
   const [enviando, setEnviando] = useState(false);
   const { lista: conectados } = useVehiculosMapa();
   const avance = useAvance(usuario?.id);
-  const gratis = !!avance?.tocaGratis;
+  const gratis = !!avance?.tocaGratis && !domicilio;
   const km = distanciaPorCalleKm(origen, destino);
   const tarifa = config?.tarifas[tipo];
   const sugerido = tarifa && !esViaje ? precioSugerido(tarifa, km, destino) : 0;
@@ -327,6 +341,7 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
       await pedirViaje(usuario, {
         tipo_vehiculo: tipo, origen, destino, distancia_km: Math.round(km * 10) / 10,
         precio_sugerido: sugerido, precio_ofrecido: precio, nota: nota.trim() || undefined, pago, gratis,
+        ...(domicilio ? { servicio: 'domicilio' as const, domicilio: { que_lleva: queLleva, recibe_nombre: recibe, recibe_telefono: recibeTel } } : {}),
         ...(esViaje ? { pasajeros, salida } : {}),
       });
       guardarReciente(usuario.id, destino);
@@ -345,10 +360,10 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
       </Mapa>
       <div className="hoja">
         <main className="contenido">
-          <div className="paso-fila"><span className="paso-chip">Paso 1 de 3</span><span>Escoja el vehículo y ofrezca su precio</span></div>
+          <div className="paso-fila"><span className="paso-chip">Paso 1 de 3</span><span>{domicilio ? 'Solicitud de domicilio' : 'Escoja el vehículo y ofrezca su precio'}</span></div>
           <div className="ruta-simple">
-            <button onClick={() => alEditar('origen')}><span className="marca-a" /><small>Desde</small><strong>{origen.nombre === 'Mi ubicación actual' ? 'Su ubicación actual' : origen.nombre || 'Punto de recogida'}</strong><ChevronRight size={16} /></button>
-            <button onClick={() => alEditar('destino')}><span className="marca-b" /><small>Hasta</small><strong>{destino.nombre || 'Destino'}</strong><span className="km">{textoDistancia(km)}</span></button>
+            <button onClick={() => alEditar('origen')}><span className="marca-a" /><small>{domicilio ? 'Recoger' : 'Desde'}</small><strong>{origen.nombre === 'Mi ubicación actual' ? 'Su ubicación actual' : origen.nombre || 'Punto de recogida'}</strong><ChevronRight size={16} /></button>
+            <button onClick={() => alEditar('destino')}><span className="marca-b" /><small>{domicilio ? 'Entregar' : 'Hasta'}</small><strong>{destino.nombre || 'Destino'}</strong><span className="km">{textoDistancia(km)}</span></button>
           </div>
 
           {gratis && (
@@ -360,7 +375,7 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
           )}
 
           <div className="lista-vehiculos">
-            {TIPOS.map(({ tipo: t, detalle }) => {
+            {TIPOS.filter(({ tipo: t }) => !domicilio || SERVICIO[t] === 'ciudad').map(({ tipo: t, detalle }) => {
               const tf = config?.tarifas[t];
               const ok = disponible(t);
               const { cuantos, cerca } = cercanos(conectados, origen, t);
@@ -369,7 +384,7 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
                   <span className="opcion-icono"><IconoVehiculo tipo={t} tamano={34} /></span>
                   <span className="opcion-texto">
                     <strong>{NOMBRE_VEHICULO[t]}</strong>
-                    <small>{ok ? detalle : SERVICIO[t] === 'viaje' ? 'Solo viajes fuera de Bosconia' : `Solo hasta ${radioMoto} km: para tan lejos, pida carro`}</small>
+                    <small>{ok ? (domicilio ? (t === 'moto' ? 'Paquetes y comida' : 'Paquetes grandes o varios pedidos') : detalle) : SERVICIO[t] === 'viaje' ? 'Solo viajes fuera de Bosconia' : domicilio ? `Domicilios solo hasta ${radioMoto} km` : `Solo hasta ${radioMoto} km: para tan lejos, pida carro`}</small>
                     {ok && <small className={cuantos ? 'color-verde' : ''}>{cuantos ? `${cuantos} ${cuantos === 1 ? 'conectado' : 'conectados'}${SERVICIO[t] === 'ciudad' && cerca != null ? ` · el más cerca a ${textoMetros(cerca)}` : ''}` : 'Ninguno conectado ahora'}</small>}
                   </span>
                   {ok && (SERVICIO[t] === 'viaje' ? <span className="precio precio-convenir">A convenir</span> : tf && <span className="precio">{pesos(precioSugerido(tf, km, destino))}</span>)}
@@ -422,7 +437,22 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
             <small>El conductor lo ve antes de aceptar. Le paga a él al llegar.</small>
           </div>
 
-          <label className="campo"><span>Referencia para encontrarlo <small>(opcional)</small></span>
+          {domicilio && (
+            <section className="tarjeta formulario">
+              <label className="campo"><span>¿Qué se va a llevar?</span>
+                <input value={queLleva} onChange={(e) => setQueLleva(e.target.value)} placeholder="Ej: 2 almuerzos, una bolsa, un sobre" maxLength={80} />
+              </label>
+              <div className="fila-2">
+                <label className="campo"><span>¿Quién lo recibe?</span>
+                  <input value={recibe} onChange={(e) => setRecibe(e.target.value)} placeholder="Nombre" maxLength={40} />
+                </label>
+                <label className="campo"><span>Celular de quien recibe</span>
+                  <input value={recibeTel} onChange={(e) => setRecibeTel(e.target.value)} inputMode="numeric" placeholder="300 123 4567" />
+                </label>
+              </div>
+            </section>
+          )}
+          <label className="campo"><span>{domicilio ? 'Referencia para recoger' : 'Referencia para encontrarlo'} <small>(opcional)</small></span>
             <input value={origen.referencia} onChange={(e) => alCambiarReferencia(e.target.value)} placeholder="Ej: frente a la iglesia, casa azul" maxLength={80} />
           </label>
           <label className="campo"><span>Comentario para el conductor <small>(opcional)</small></span>
@@ -430,8 +460,8 @@ function Confirmar({ origen, destino, alCambiarReferencia, alEditar, alVolver }:
           </label>
 
           {error && <Aviso tipo="error">{error}</Aviso>}
-          <button className="boton boton-acento boton-grande" disabled={!tarifa || enviando} onClick={() => void pedir()}>
-            {enviando ? 'Enviando…' : gratis ? `Pedir ${NOMBRE_VEHICULO[tipo].toLowerCase()} GRATIS` : `Pedir ${NOMBRE_VEHICULO[tipo].toLowerCase()} ${precio ? 'por ' + pesos(precio) : 'a convenir'}`}
+          <button className="boton boton-acento boton-grande" disabled={!tarifa || enviando || !disponible(tipo)} onClick={() => void pedir()}>
+            {enviando ? 'Enviando…' : domicilio ? `Pedir domicilio por ${pesos(precio)}` : gratis ? `Pedir ${NOMBRE_VEHICULO[tipo].toLowerCase()} GRATIS` : `Pedir ${NOMBRE_VEHICULO[tipo].toLowerCase()} ${precio ? 'por ' + pesos(precio) : 'a convenir'}`}
           </button>
         </main>
       </div>
@@ -470,7 +500,7 @@ function Esperando({ viaje }: { viaje: Viaje }) {
         <header className="cabecera-negra">
           <div className="paso-fila"><span className="paso-chip">Paso 2 de 3</span><span>Escoja su conductor</span></div>
           <h1>{vigentes.length === 1 ? '1 conductor le respondió' : `${vigentes.length} conductores le respondieron`}</h1>
-          <div className="resumen">Usted ofreció <strong>{viaje.precio_ofrecido ? pesos(viaje.precio_ofrecido) : 'a convenir'}</strong> · {NOMBRE_VEHICULO[viaje.tipo_vehiculo]} a {viaje.destino.nombre || 'su destino'} · {NOMBRE_PAGO[viaje.pago] ?? 'Efectivo'}</div>
+          <div className="resumen">Usted ofreció <strong>{viaje.precio_ofrecido ? pesos(viaje.precio_ofrecido) : 'a convenir'}</strong> · {viaje.servicio === 'domicilio' ? 'Domicilio' : NOMBRE_VEHICULO[viaje.tipo_vehiculo]} a {viaje.destino.nombre || 'su destino'} · {NOMBRE_PAGO[viaje.pago] ?? 'Efectivo'}</div>
         </header>
       ) : (
         <Mapa origen={origen} destino={destino} vehiculos={vehiculos} alto="34dvh" relleno={{ abajo: 20 }} />
@@ -487,7 +517,8 @@ function Esperando({ viaje }: { viaje: Viaje }) {
               <div className="paso-fila"><span className="paso-chip">Paso 2 de 3</span><span>Esperando que los conductores respondan</span></div>
               <section className="buscando">
                 <div className="buscando-icono"><IconoVehiculo tipo={viaje.tipo_vehiculo} tamano={34} /></div>
-                <h2>Buscando {NOMBRE_VEHICULO[viaje.tipo_vehiculo].toLowerCase()}…</h2>
+                <h2>{viaje.servicio === 'domicilio' ? 'Buscando domiciliario…' : `Buscando ${NOMBRE_VEHICULO[viaje.tipo_vehiculo].toLowerCase()}…`}</h2>
+                {viaje.domicilio && <p className="apagado">Lleva: {viaje.domicilio.que_lleva} · recibe {viaje.domicilio.recibe_nombre}</p>}
                 {esViaje && <p className="apagado">{viaje.pasajeros ?? 1} {viaje.pasajeros === 1 || !viaje.pasajeros ? 'pasajero' : 'pasajeros'} · sale {!viaje.salida || viaje.salida === 'ahora' ? 'ahora' : 'a las ' + viaje.salida}</p>}
                 <p className="apagado">{vehiculos.length ? `${vehiculos.length} ${vehiculos.length === 1 ? 'conductor conectado ve' : 'conductores conectados ven'} su solicitud.` : 'Todavía no hay conductores conectados. Espere un momento.'} Aquí le saldrán sus respuestas con foto, placa y precio.</p>
                 <div className="buscando-precio">{viaje.precio_ofrecido ? pesos(viaje.precio_ofrecido) : 'A convenir'}</div>
@@ -579,10 +610,15 @@ function EnViaje({ viaje }: { viaje: Viaje }) {
   const llegoAntes = useRef(!!viaje.llego);
   useEffect(() => { if (viaje.llego && !llegoAntes.current) sonar('llego'); llegoAntes.current = !!viaje.llego; }, [viaje.llego]);
 
-  const titulo = enCurso ? `Van para ${viaje.destino.nombre || 'su destino'}` : viaje.llego ? '¡Su conductor llegó!' : `${c?.nombre.split(' ')[0] ?? 'Su conductor'} viene por usted`;
+  const dom = viaje.domicilio;
+  const titulo = dom
+    ? (enCurso ? `Va a entregar a ${dom.recibe_nombre}` : viaje.llego ? 'Llegó a recoger el domicilio' : `${c?.nombre.split(' ')[0] ?? 'El domiciliario'} va a recoger`)
+    : enCurso ? `Van para ${viaje.destino.nombre || 'su destino'}` : viaje.llego ? '¡Su conductor llegó!' : `${c?.nombre.split(' ')[0] ?? 'Su conductor'} viene por usted`;
+  const placaTexto = c ? `${NOMBRE_VEHICULO[tipo].toLowerCase()} ${c.color.toLowerCase()} placa ${c.placa}` : '';
   const detalle = enCurso
-    ? (km != null ? `Faltan ${textoMetros(km)} para llegar` : 'Disfrute el viaje')
-    : viaje.llego ? `Busque ${c ? `la ${NOMBRE_VEHICULO[tipo].toLowerCase()} ${c.color.toLowerCase()} placa ${c.placa}` : 'a su conductor'}`
+    ? (km != null ? `Faltan ${textoMetros(km)} para llegar` : dom ? 'En camino a la entrega' : 'Disfrute el viaje')
+    : viaje.llego
+      ? (dom ? `Entréguele el pedido · ${placaTexto}` : `Busque ${placaTexto ? 'la ' + placaTexto : 'a su conductor'}`)
       : km != null ? `Está a ${textoMetros(km)} · llega en unos ${minutosLlegada(km)} min` : 'Llegará pronto';
 
   return (
@@ -591,13 +627,13 @@ function EnViaje({ viaje }: { viaje: Viaje }) {
       <Mapa origen={enCurso ? null : origen} destino={destino} vehiculos={vehiculos} alto="42dvh" relleno={{ abajo: 20 }} />
       <div className="hoja">
         <main className="contenido">
-          <div className="paso-fila"><span className="paso-chip">Paso 3 de 3</span><span>Su viaje</span></div>
+          <div className="paso-fila"><span className="paso-chip">Paso 3 de 3</span><span>{dom ? `Su domicilio: ${dom.que_lleva}` : 'Su viaje'}</span></div>
           <section className={`caja-estado ${viaje.llego && !enCurso ? 'llego' : ''}`}>
             <h2>{titulo}</h2>
             <span>{detalle}</span>
           </section>
           <div className="etapas">
-            {['Viene en camino', 'Llegó', 'En viaje'].map((nombre, i) => {
+            {(dom ? ['Va a recoger', 'Recogiendo', 'Entregando'] : ['Viene en camino', 'Llegó', 'En viaje']).map((nombre, i) => {
               const etapa = enCurso ? 2 : viaje.llego ? 1 : 0;
               return <div key={nombre} className={`${i <= etapa ? 'hecha' : ''} ${i === etapa ? 'actual' : ''}`}>{nombre}</div>;
             })}

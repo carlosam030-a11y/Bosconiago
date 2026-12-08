@@ -583,3 +583,8 @@ input, textarea, select { font: inherit; color: inherit; }
 .cobro-2 strong { font-size: 1.2rem; font-weight: 800; }
 .botones-3 .boton { font-size: .85rem; gap: 4px; }
 .botones-registro.solo { grid-template-columns: 1fr; }
+/* Viaje / Domicilio */
+.selector-modo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; background: var(--fondo); border-radius: 14px; padding: 4px; }
+.selector-modo button { min-height: 44px; border: 0; border-radius: 11px; background: transparent; font-weight: 800; font-size: .92rem; color: var(--texto-suave); display: flex; align-items: center; justify-content: center; gap: 8px; }
+.selector-modo button.activo { background: var(--tinta); color: var(--acento); }
+.etiqueta-domicilio { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; background: var(--tinta); color: var(--acento); border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: .76rem; }

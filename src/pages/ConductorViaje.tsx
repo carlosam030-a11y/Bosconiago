@@ -1,6 +1,6 @@
 // Lo que ve el conductor: solicitudes cercanas (aceptar el precio o proponer otro) y el viaje que está haciendo.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Banknote, Clock, Gift, MessageCircle, Minus, Navigation, Phone, Plus, Users } from 'lucide-react';
+import { Banknote, Clock, Gift, Package, MessageCircle, Minus, Navigation, Phone, Plus, Users } from 'lucide-react';
 import {
   comisionDe, enviarOferta, escucharMiOferta, escucharSolicitudes, iniciarViaje, marcarLlegada, NOMBRE_PAGO, pesos,
   retirarOferta, SERVICIO, soltarViaje, terminarViaje, VIGENCIA_OFERTA_MS,
@@ -88,9 +88,10 @@ function TarjetaSolicitud({ viaje, km, conductor, config }: { viaje: Viaje; km: 
         </div>
         <div className="solicitud-precio">{base ? pesos(base) : 'A convenir'}</div>
       </div>
+      {viaje.servicio === 'domicilio' && <span className="etiqueta-domicilio"><Package size={14} /> DOMICILIO · lleva: {viaje.domicilio?.que_lleva}</span>}
       <div className="ruta-mini">
-        <div><span className="marca-a" /> <span>{viaje.origen.nombre || 'Punto en el mapa'}{viaje.origen.referencia ? ` · ${viaje.origen.referencia}` : ''}</span></div>
-        <div><span className="marca-b" /> <span>{viaje.destino.nombre || 'Punto en el mapa'}</span></div>
+        <div><span className="marca-a" /> <span>{viaje.servicio === 'domicilio' ? 'Recoger: ' : ''}{viaje.origen.nombre || 'Punto en el mapa'}{viaje.origen.referencia ? ` · ${viaje.origen.referencia}` : ''}</span></div>
+        <div><span className="marca-b" /> <span>{viaje.servicio === 'domicilio' ? 'Entregar: ' : ''}{viaje.destino.nombre || 'Punto en el mapa'}</span></div>
       </div>
       <div className="solicitud-datos">
         <span><Banknote size={15} /> {NOMBRE_PAGO[viaje.pago] ?? 'Efectivo'}</span>
@@ -148,7 +149,17 @@ export function ViajeConductor({ viaje, conductor, pos, config }: { viaje: Viaje
 
   const nombre = viaje.pasajero_nombre.split(' ')[0];
   const cobrar = viaje.gratis ? repartoGratis(viaje, config.promo).pasajero : precio;
-  const paso = enCurso
+  const dom = viaje.domicilio;
+  const paso = dom
+    ? (enCurso
+      ? { etiqueta: '3 · ENTREGUE EL DOMICILIO', titulo: `Lleve a ${dom.recibe_nombre}: ${dom.que_lleva}`, boton: 'Entregado: terminar',
+          nota: cobrar ? `Cobre ${pesos(cobrar)} en ${(NOMBRE_PAGO[viaje.pago] ?? 'efectivo').toLowerCase()}` : 'Ya está pago', accion: () => terminarViaje(viaje) }
+      : viaje.llego
+        ? { etiqueta: '2 · RECOJA EL PEDIDO', titulo: `Pida: ${dom.que_lleva}`, boton: 'Ya lo tengo: salir a entregar',
+            nota: `Al salir se descuentan ${pesos(comision)} de su saldo`, accion: () => iniciarViaje(viaje, conductor) }
+        : { etiqueta: '1 · VAYA A RECOGER', titulo: `Recoja el domicilio de ${nombre}`, boton: 'Ya llegué a recoger',
+            nota: `Le avisamos a ${nombre} con un sonido`, accion: () => marcarLlegada(viaje) })
+    : enCurso
     ? { etiqueta: `3 · LLEVE A ${nombre.toUpperCase()}`, titulo: `Rumbo a ${viaje.destino.nombre || 'su destino'}`, boton: 'Llegamos: terminar viaje',
         nota: cobrar ? `Cobre ${pesos(cobrar)} en ${(NOMBRE_PAGO[viaje.pago] ?? 'efectivo').toLowerCase()}` : 'Carrera gratis: no le cobre al pasajero', accion: () => terminarViaje(viaje) }
     : viaje.llego
@@ -178,8 +189,8 @@ export function ViajeConductor({ viaje, conductor, pos, config }: { viaje: Viaje
           </section>
 
           <div className="ruta-simple">
-            <div className="ruta-linea"><span className="marca-a" /><span><strong>{viaje.origen.nombre || 'Punto en el mapa'}</strong>{viaje.origen.referencia ? ` · ${viaje.origen.referencia}` : ''}</span></div>
-            <div className="ruta-linea"><span className="marca-b" /><strong>{viaje.destino.nombre || 'Punto en el mapa'}</strong></div>
+            <div className="ruta-linea"><span className="marca-a" /><span>{dom ? 'Recoger: ' : ''}<strong>{viaje.origen.nombre || 'Punto en el mapa'}</strong>{viaje.origen.referencia ? ` · ${viaje.origen.referencia}` : ''}</span></div>
+            <div className="ruta-linea"><span className="marca-b" /><span>{dom ? `Entregar a ${dom.recibe_nombre}: ` : ''}<strong>{viaje.destino.nombre || 'Punto en el mapa'}</strong></span></div>
           </div>
 
           <div className="botones-2 cobro-2">
@@ -188,6 +199,12 @@ export function ViajeConductor({ viaje, conductor, pos, config }: { viaje: Viaje
           </div>
           {viaje.gratis && <Aviso tipo="ok">{textoGratisConductor(viaje, config.promo)} El administrador se comunica con usted para pagarle.</Aviso>}
           {viaje.nota && <Aviso>“{viaje.nota}”</Aviso>}
+          {dom && enCurso && (
+            <div className="botones-2">
+              <a className="boton boton-gris" href={enlaceLlamar(dom.recibe_telefono)}><Phone size={18} /> Llamar a {dom.recibe_nombre.split(' ')[0]}</a>
+              <a className="boton boton-gris" href={enlaceWhatsapp(dom.recibe_telefono, 'Hola, le llevo su domicilio de BosconiaGo.')} target="_blank" rel="noreferrer"><MessageCircle size={18} /> WhatsApp</a>
+            </div>
+          )}
 
           <div className="botones-3">
             <a className="boton boton-gris" href={enlaceLlamar(viaje.pasajero_telefono)}><Phone size={18} /> Llamar</a>

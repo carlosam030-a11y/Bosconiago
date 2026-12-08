@@ -140,6 +140,13 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
   "12 de 50 · 24 % · le faltan 38" con barra en el inicio y al terminar. viaje.gratis = true; el conductor lo ve antes de
   aceptar. CARLOS le paga al conductor a mano: Admin → Pasajeros → Carreras gratis (Por pagar / Pagadas, WhatsApp, "Ya le pagué").
 
+## Domicilios (Carlos 2026-12-08)
+- En el inicio del pasajero, selector "Viaje | Domicilio". Domicilio (restaurantes o cualquiera): origen = dónde se RECOGE,
+  destino = dónde se ENTREGA, qué se lleva, quién recibe (nombre y celular). Solo moto y motocarro, mismo precio (mínima
+  $3.000 / $4.000, solo subir) y misma comisión. viaje.servicio = 'domicilio', viaje.domicilio {que_lleva, recibe_nombre,
+  recibe_telefono}. Al conductor le llega igual que una carrera con etiqueta DOMICILIO; pasos: Ya llegué a recoger → Ya lo
+  tengo: salir a entregar (comisión) → Entregado: terminar; puede llamar/WhatsApp a quien recibe. No cuentan para la gratis.
+
 ## Saludo con bendición (Carlos 2026-12-08) — `src/componentes/Bendicion.tsx`
 - La PRIMERA vez que cada usuario abre la app en el día (localStorage por usuario y fecha de Colombia): "Buenos días/tardes/
   noches, <nombre>". MUY CORTO (Carlos): pasajero "¿A dónde vas hoy? Que Dios te acompañe y te guarde hoy." (botón "Continuar"; NUNCA "¿A dónde vamos?", siempre "¿A dónde vas?"); conductor "Que Dios

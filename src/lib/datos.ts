@@ -235,6 +235,8 @@ export interface Viaje {
   terminado?: number;
   calificacion_conductor?: Calificacion; // la que el pasajero le da al conductor
   calificacion_pasajero?: Calificacion; // la que el conductor le da al pasajero
+  servicio?: Servicio; // sin campo = viaje de personas
+  domicilio?: Domicilio;
   gratis?: boolean; // carrera gratis por fidelidad: el pasajero no paga; Carlos le paga al conductor
   gratis_pagada?: { por: string; fecha: number }; // Carlos ya le pagó al conductor
 }
@@ -622,7 +624,14 @@ export function escucharUsuario(id: string, f: (u: Usuario | null) => void): () 
 
 const ESTADOS_ACTIVOS: EstadoViaje[] = ['buscando', 'aceptado', 'en_curso'];
 
+// Domicilio (Carlos 2026-12-08): un restaurante o cualquier persona pide que le lleven algo. origen = dónde se recoge,
+// destino = dónde se entrega. Mismo precio que una carrera (moto $3.000, motocarro $4.000); solo moto y motocarro.
+export interface Domicilio { que_lleva: string; recibe_nombre: string; recibe_telefono: string }
+export type Servicio = 'viaje' | 'domicilio';
+
 export interface DatosViaje {
+  servicio?: Servicio;
+  domicilio?: Domicilio;
   tipo_vehiculo: TipoVehiculo;
   origen: Punto;
   destino: Punto;
@@ -642,8 +651,16 @@ export async function pedirViaje(pasajero: Usuario, d: DatosViaje): Promise<void
   // En carro (viajes fuera) no hay precio estándar: el pasajero puede dejarlo en 0 y los conductores le dicen cuánto cobran.
   if (SERVICIO[d.tipo_vehiculo] === 'ciudad' && !alcanzaMoto(d.destino, vivo.config.radio_moto_km ?? RADIO_DESTINOS_KM)) throw new Error('Ese destino queda lejos: solo se puede ir en carro.');
   if (SERVICIO[d.tipo_vehiculo] === 'ciudad' && d.precio_ofrecido < minima) throw new Error(`El precio mínimo para ${NOMBRE_VEHICULO[d.tipo_vehiculo].toLowerCase()} es ${pesos(minima)}.`);
-  // La carrera gratis se confirma de nuevo aquí (no basta con lo que diga la pantalla).
-  const gratis = d.gratis ? (await avanceGratisDe(pasajero.id)).tocaGratis : false;
+  if (d.servicio === 'domicilio') {
+    if (SERVICIO[d.tipo_vehiculo] !== 'ciudad') throw new Error('Los domicilios van en moto o motocarro.');
+    const dm = d.domicilio;
+    if (!dm || dm.que_lleva.trim().length < 2) throw new Error('Escriba qué se va a llevar.');
+    if (dm.recibe_nombre.trim().length < 2) throw new Error('Escriba el nombre de quien recibe.');
+    if (limpiarTelefono(dm.recibe_telefono).length !== 10) throw new Error('El celular de quien recibe debe tener 10 números.');
+    d = { ...d, domicilio: { que_lleva: dm.que_lleva.trim(), recibe_nombre: dm.recibe_nombre.trim(), recibe_telefono: limpiarTelefono(dm.recibe_telefono) } };
+  }
+  // La carrera gratis se confirma de nuevo aquí (no basta con lo que diga la pantalla). Los domicilios no son gratis.
+  const gratis = d.gratis && d.servicio !== 'domicilio' ? (await avanceGratisDe(pasajero.id)).tocaGratis : false;
   try {
     await addDoc(collection(db, 'viajes'), limpiar({
       pasajero_id: pasajero.id, pasajero_nombre: pasajero.nombre, pasajero_telefono: pasajero.telefono,
@@ -662,7 +679,7 @@ export function calcularAvance(viajes: Viaje[], meta: number): AvanceGratis {
   let validas = 0;
   let gratisUsadas = 0;
   for (const v of [...viajes].sort((a, b) => a.creado - b.creado)) {
-    if (v.estado !== 'terminado') continue;
+    if (v.estado !== 'terminado' || v.servicio === 'domicilio') continue; // los domicilios no cuentan para la gratis
     if (v.gratis) { gratisUsadas++; continue; }
     if ((v.distancia_km ?? 0) < 0.5) continue;
     const dia = new Date((v.terminado ?? v.creado) - 5 * 3600 * 1000).toISOString().slice(0, 10);
