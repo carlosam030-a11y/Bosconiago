@@ -74,30 +74,33 @@ export async function buscarEnInternet(texto: string, senal?: AbortSignal, ampli
   await cargarGoogle();
   const { AutocompleteSuggestion, AutocompleteSessionToken } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary;
   sesion ??= new AutocompleteSessionToken();
-  const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
-    input: q, sessionToken: sesion, locationRestriction: cajaBosconia(ampliado ? RADIO_DESTINOS_KM : RADIO_SERVICIO_KM), origin: BOSCONIA,
-    language: 'es', region: 'co', includedRegionCodes: ['co'],
-  });
+  const base = { input: q, sessionToken: sesion, origin: BOSCONIA, language: 'es', region: 'co', includedRegionCodes: ['co'] };
+  // Google devuelve máximo 5 sugerencias. Si se busca en todo el radio de los pueblos, "parque" trae parques de otros
+  // pueblos y se pierden los de Bosconia (Carlos 2026-12-08: no salía el Parque San Martín). Por eso son DOS búsquedas:
+  // 1) sitios y direcciones solo dentro de Bosconia; 2) si es destino, solo PUEBLOS cercanos (sin sitios de allá).
+  const [aqui, pueblos] = await Promise.all([
+    AutocompleteSuggestion.fetchAutocompleteSuggestions({ ...base, locationRestriction: cajaBosconia(RADIO_SERVICIO_KM) }),
+    ampliado
+      ? AutocompleteSuggestion.fetchAutocompleteSuggestions({ ...base, locationRestriction: cajaBosconia(RADIO_DESTINOS_KM), includedPrimaryTypes: ['(cities)'] })
+          .catch(() => ({ suggestions: [] as google.maps.places.AutocompleteSuggestion[] }))
+      : Promise.resolve({ suggestions: [] as google.maps.places.AutocompleteSuggestion[] }),
+  ]);
   if (senal?.aborted) return [];
   const radioPueblo = RADIO_SERVICIO_KM * 1000;
-  const radioMax = (ampliado ? RADIO_DESTINOS_KM : RADIO_SERVICIO_KM) * 1000;
-  return suggestions
-    .map((s) => s.placePrediction)
-    .filter((p): p is google.maps.places.PlacePrediction => !!p)
-    // Google a veces trae sitios de otras partes del país: se dejan solo los cercanos (Carlos 2026-12-08).
-    .filter((p) => p.distanceMeters != null && p.distanceMeters <= radioMax)
-    // Fuera de Bosconia NO se muestran sitios ni direcciones específicas: solo el pueblo como tal (El Copey, La Loma…).
-    .filter((p) => p.distanceMeters! <= radioPueblo || p.types.some((t) => TIPOS_PUEBLO.includes(t)))
-    .map((p) => ({
-      nombre: p.mainText?.text ?? p.text.text,
-      // Sin "Bosconia, Cesar, Colombia": ya se sabe que es aquí.
-      detalle: p.distanceMeters! > radioPueblo ? 'Pueblo cercano'
-        : (p.secondaryText?.text ?? '').replace(/,?\s*Colombia$/i, '').replace(/,?\s*Cesar$/i, '').replace(/,?\s*Bosconia$/i, '').trim(),
-      prediccion: p,
-    }));
+  const preds = (l: google.maps.places.AutocompleteSuggestion[]) => l.map((s) => s.placePrediction).filter((p): p is google.maps.places.PlacePrediction => !!p);
+  const limpiarDetalle = (t: string) => t.replace(/,?\s*Colombia$/i, '').replace(/,?\s*Cesar$/i, '').replace(/,?\s*Bosconia$/i, '').trim();
+
+  const locales = preds(aqui.suggestions)
+    // Si Google dice la distancia y es lejos, se descarta (a veces se cuela algo de otra parte).
+    .filter((p) => p.distanceMeters == null || p.distanceMeters <= radioPueblo + 1500)
+    .map((p) => ({ nombre: p.mainText?.text ?? p.text.text, detalle: limpiarDetalle(p.secondaryText?.text ?? ''), prediccion: p }));
+  const vistos = new Set(locales.map((r) => r.prediccion.placeId));
+  const cercanos = preds(pueblos.suggestions)
+    .filter((p) => !vistos.has(p.placeId) && (p.distanceMeters == null || (p.distanceMeters > radioPueblo && p.distanceMeters <= RADIO_DESTINOS_KM * 1000)))
+    .map((p) => ({ nombre: p.mainText?.text ?? p.text.text, detalle: 'Pueblo cercano', prediccion: p }));
+  return [...locales, ...cercanos];
 }
 
-const TIPOS_PUEBLO = ['locality', 'sublocality', 'sublocality_level_1', 'administrative_area_level_2', 'administrative_area_level_3'];
 
 // Al escoger un resultado de Google se pide dónde queda exactamente.
 export async function ubicarResultado(r: ResultadoInternet, ampliado = false): Promise<{ lat: number; lng: number; nombre: string; direccion?: string } | null> {
