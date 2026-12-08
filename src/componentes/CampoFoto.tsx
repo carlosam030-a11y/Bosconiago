@@ -11,10 +11,11 @@ interface Props {
   camara?: 'user' | 'environment'; // abrir directo la cámara de adelante (selfie) o la de atrás
   ladoMax?: number; // comprobantes: más grande para que se lea el texto
   calidad?: number;
+  soloCamara?: boolean; // la foto se toma en el momento (no se escoge de la galería)
 }
 
 // Recuadro para tomar o escoger una foto. Se comprime antes de guardarla.
-export default function CampoFoto({ etiqueta, valor, alCambiar, obligatoria, redonda, camara, ladoMax, calidad }: Props) {
+export default function CampoFoto({ etiqueta, valor, alCambiar, obligatoria, redonda, camara, ladoMax, calidad, soloCamara }: Props) {
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
 
@@ -22,6 +23,11 @@ export default function CampoFoto({ etiqueta, valor, alCambiar, obligatoria, red
     const f = e.target.files?.[0];
     e.target.value = '';
     if (!f) return;
+    // Foto vieja de la galería: si se pide tomarla en el momento, no se acepta una de hace más de 10 minutos.
+    if (soloCamara && f.lastModified && Date.now() - f.lastModified > 10 * 60 * 1000) {
+      setError('Tómese la foto en este momento con la cámara.');
+      return;
+    }
     setCargando(true);
     setError('');
     try { alCambiar(await comprimirFoto(f, ladoMax, calidad)); } catch (err) { setError((err as Error).message); } finally { setCargando(false); }

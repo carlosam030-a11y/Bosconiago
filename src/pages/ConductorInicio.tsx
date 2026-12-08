@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Wallet, Clock, Radio, XCircle, Plus } from 'lucide-react';
-import { cambiarEnLinea, comisionDe, leerConfig, movimientosDe, pesos, viajeDelConductor } from '../lib/datos';
+import { cambiarEnLinea, comisionDe, leerConfig, leerViaje, movimientosDe, pesos, viajeDelConductor, type Viaje } from '../lib/datos';
+import { Calificar } from '../componentes/Estrellas';
 import { pantallaEncendida } from '../lib/avisos';
 import { useGpsConductor } from '../lib/vivos';
 import { Solicitudes, ViajeConductor } from './ConductorViaje';
 import { useDatos, useSesion } from '../lib/sesion';
 import PerfilConductor from '../componentes/PerfilConductor';
 import { MisRecargas, VentanaRecargar } from '../componentes/Recargar';
-import { Aviso, Pantalla } from '../componentes/Comunes';
+import { Aviso, Pantalla, Ventana } from '../componentes/Comunes';
 
 export default function ConductorInicio() {
   const { usuario } = useSesion();
@@ -19,6 +20,17 @@ export default function ConductorInicio() {
   const enLinea = !!usuario?.en_linea;
   // El GPS corre mientras está conectado o haciendo un viaje (así el pasajero lo ve acercarse).
   const pos = useGpsConductor(usuario, enLinea || !!viaje, enLinea);
+  // Al terminar el viaje, el conductor califica al pasajero.
+  const [cierre, setCierre] = useState<Viaje | null>(null);
+  const anterior = useRef<string | null>(null);
+  useEffect(() => {
+    if (viaje) { anterior.current = viaje.id; return; }
+    if (viaje === null && anterior.current) {
+      const id = anterior.current;
+      anterior.current = null;
+      void leerViaje(id).then((v) => { if (v && (v.estado === 'terminado' || v.estado === 'cancelado')) setCierre(v); });
+    }
+  }, [viaje]);
   useEffect(() => { void pantallaEncendida(enLinea || !!viaje); return () => { void pantallaEncendida(false); }; }, [enLinea, viaje]);
 
   if (!usuario) return null;
@@ -101,6 +113,13 @@ export default function ConductorInicio() {
             </>
           )}
         </>
+      )}
+      {cierre && (
+        <Ventana titulo={cierre.estado === 'terminado' ? 'Viaje terminado' : 'El pasajero canceló el viaje'} alCerrar={() => setCierre(null)}>
+          {cierre.estado === 'terminado' && !cierre.calificacion_pasajero
+            ? <Calificar viajeId={cierre.id} a="pasajero" nombre={cierre.pasajero_nombre.split(' ')[0]} alTerminar={() => setCierre(null)} />
+            : <div className="formulario centrado"><p>{cierre.estado === 'terminado' ? '¡Buen trabajo!' : 'No se le cobró comisión por este viaje.'}</p><button className="boton boton-principal" onClick={() => setCierre(null)}>Listo</button></div>}
+        </Ventana>
       )}
       {recargar && <VentanaRecargar conductor={usuario} alCerrar={() => setRecargar(false)} />}
     </Pantalla>

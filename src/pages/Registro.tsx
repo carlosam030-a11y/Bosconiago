@@ -2,7 +2,7 @@
 // 1) sus datos, 2) su vehículo con fotos, 3) documentos y foto suya, 4) su perfil (cómo lo verá el pasajero).
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, Lock, Phone, User, IdCard, House } from 'lucide-react';
+import { ArrowLeft, Lock, Phone, User, IdCard, House, MapPin, Users, ChevronDown, CheckCircle2 } from 'lucide-react';
 import { registrar, NOMBRE_VEHICULO, type FotosConductor, type TipoVehiculo, type Usuario } from '../lib/datos';
 import { useSesion } from '../lib/sesion';
 import { IconoVehiculo } from '../componentes/Iconos';
@@ -23,7 +23,14 @@ export default function Registro() {
   const ir = useNavigate();
   const [rol, setRol] = useState<'pasajero' | 'conductor'>('pasajero');
   const [paso, setPaso] = useState(1);
-  const [d, setD] = useState({ nombre: '', telefono: '', pin: '', pin2: '', cedula: '', direccion: '', placa: '', marca: '', modelo: '', color: '', descripcion: '' });
+  const [d, setD] = useState({
+    nombre: '', telefono: '', pin: '', pin2: '', cedula: '', direccion: '', barrio: '', referencia_casa: '',
+    contacto_nombre: '', contacto_parentesco: '', contacto_telefono: '',
+    placa: '', marca: '', modelo: '', color: '', descripcion: '',
+  });
+  const [casa, setCasa] = useState<{ lat: number; lng: number } | null>(null);
+  const [leyendoCasa, setLeyendoCasa] = useState(false);
+  const [conDocs, setConDocs] = useState(false);
   const [tipo, setTipo] = useState<TipoVehiculo>('moto');
   const [fotos, setFotos] = useState<Partial<FotosConductor>>({});
   const [venc, setVenc] = useState<{ licencia?: string; soat?: string; tecnomecanica?: string }>({});
@@ -40,6 +47,11 @@ export default function Registro() {
       if (d.telefono.replace(/\D/g, '').length !== 10) return 'El celular debe tener 10 números.';
       if (rol === 'conductor' && d.cedula.replace(/\D/g, '').length < 6) return 'Escriba su número de cédula.';
       if (rol === 'conductor' && d.direccion.trim().length < 5) return 'Escriba la dirección donde vive.';
+      if (rol === 'conductor' && !d.barrio.trim()) return 'Escriba el barrio donde vive.';
+      if (rol === 'conductor' && d.contacto_nombre.trim().length < 3) return 'Escriba el nombre de un familiar o conocido.';
+      if (rol === 'conductor' && !d.contacto_parentesco.trim()) return 'Escriba qué es de usted esa persona (mamá, esposa, hermano…).';
+      if (rol === 'conductor' && d.contacto_telefono.replace(/\D/g, '').length !== 10) return 'El celular del familiar debe tener 10 números.';
+      if (rol === 'conductor' && d.contacto_telefono.replace(/\D/g, '') === d.telefono.replace(/\D/g, '')) return 'El celular del familiar debe ser distinto al suyo.';
       if (!/^\d{4}$/.test(d.pin)) return 'La clave debe ser de 4 números.';
       if (d.pin !== d.pin2) return 'Las dos claves no son iguales.';
     }
@@ -64,7 +76,11 @@ export default function Registro() {
       await registrar({
         nombre: d.nombre, telefono: d.telefono, pin: d.pin, rol,
         vehiculo: rol === 'conductor' ? { tipo, placa: d.placa, marca: d.marca, modelo: d.modelo, color: d.color } : undefined,
-        perfil: rol === 'conductor' ? { cedula: d.cedula, direccion: d.direccion, descripcion: d.descripcion, fotos: fotos as FotosConductor, vencimientos: venc } : undefined,
+        perfil: rol === 'conductor' ? {
+          cedula: d.cedula, direccion: d.direccion, descripcion: d.descripcion, fotos: fotos as FotosConductor, vencimientos: venc,
+          barrio: d.barrio, referencia_casa: d.referencia_casa, casa: casa ?? undefined,
+          contacto: { nombre: d.contacto_nombre, parentesco: d.contacto_parentesco, telefono: d.contacto_telefono },
+        } : undefined,
       });
       await refrescar();
       ir('/');
@@ -72,6 +88,16 @@ export default function Registro() {
       setError((err as Error).message);
       setEnviando(false);
     }
+  }
+
+  function leerCasa() {
+    if (!navigator.geolocation) return;
+    setLeyendoCasa(true);
+    navigator.geolocation.getCurrentPosition(
+      (g) => { setCasa({ lat: g.coords.latitude, lng: g.coords.longitude }); setLeyendoCasa(false); },
+      () => { setLeyendoCasa(false); setError('No se pudo leer la ubicación. Active el GPS e intente de nuevo.'); },
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
   }
 
   const vistaPrevia: Usuario = {
@@ -116,9 +142,28 @@ export default function Registro() {
                 <label className="campo"><span>Número de cédula</span>
                   <div className="campo-con-icono"><IdCard size={18} /><input {...campo('cedula')} inputMode="numeric" /></div>
                 </label>
-                <label className="campo"><span>Dirección donde vive</span>
-                  <div className="campo-con-icono"><House size={18} /><input {...campo('direccion')} placeholder="Calle, carrera, barrio" /></div>
+                <div className="subtitulo">Dónde vive</div>
+                <label className="campo"><span>Dirección</span>
+                  <div className="campo-con-icono"><House size={18} /><input {...campo('direccion')} placeholder="Calle 10 # 5-20" /></div>
                 </label>
+                <div className="fila-2">
+                  <label className="campo"><span>Barrio</span><input {...campo('barrio')} /></label>
+                  <label className="campo"><span>Referencia <small>(opcional)</small></span><input {...campo('referencia_casa')} placeholder="Casa blanca, rejas verdes" /></label>
+                </div>
+                <button type="button" className={`boton ${casa ? 'boton-verde' : 'boton-secundario'}`} onClick={leerCasa} disabled={leyendoCasa}>
+                  {casa ? <><CheckCircle2 size={18} /> Ubicación de su casa guardada</> : <><MapPin size={18} /> {leyendoCasa ? 'Leyendo ubicación…' : 'Estoy en mi casa: guardar la ubicación'}</>}
+                </button>
+                <small className="apagado">Si ahora no está en su casa, puede seguir sin esto.</small>
+
+                <div className="subtitulo">Un familiar o conocido</div>
+                <small className="apagado" style={{ marginTop: -8 }}>Por si hay que comunicarse con alguien de su confianza.</small>
+                <label className="campo"><span>Nombre</span>
+                  <div className="campo-con-icono"><Users size={18} /><input {...campo('contacto_nombre')} /></div>
+                </label>
+                <div className="fila-2">
+                  <label className="campo"><span>¿Qué es de usted?</span><input {...campo('contacto_parentesco')} placeholder="Mamá, esposa…" /></label>
+                  <label className="campo"><span>Celular</span><input {...campo('contacto_telefono')} inputMode="numeric" /></label>
+                </div>
               </>
             )}
             <div className="fila-2">
@@ -161,15 +206,17 @@ export default function Registro() {
           <>
             <div className="paso-titulo"><h1>Documentos</h1><p>Paso 3 de 4. Su foto la verá el pasajero. Los documentos los revisa el administrador.</p></div>
             <div className="fotos-grid">
-              <CampoFoto etiqueta="Foto suya (de frente)" obligatoria redonda camara="user" {...foto('perfil')} />
+              <CampoFoto etiqueta="Foto suya (de frente)" obligatoria redonda camara="user" soloCamara {...foto('perfil')} />
               <CampoFoto etiqueta="Cédula por delante" obligatoria camara="environment" {...foto('cedula')} />
               <CampoFoto etiqueta="Cédula por detrás" camara="environment" {...foto('cedula_reverso')} />
             </div>
-            <small className="apagado">Las marcadas con * son obligatorias. La foto suya debe ser de frente, sin gafas oscuras ni gorra.</small>
+            <small className="apagado">Las marcadas con * son obligatorias. La foto suya se toma en el momento con la cámara: de frente, sin gafas oscuras ni gorra. Tome la cédula sobre una mesa, que se lean bien el nombre y el número.</small>
 
-            <div className="subtitulo">Documentos del vehículo y licencia</div>
-            <p className="apagado" style={{ fontSize: '.88rem', marginTop: -8 }}>Si los tiene, súbalos con su fecha de vencimiento. Si no los tiene, igual puede registrarse.</p>
-            {DOCUMENTOS.map(({ k, nombre }) => (
+            <button type="button" className="tarjeta tarjeta-enlace" onClick={() => setConDocs(!conDocs)}>
+              <span className="opcion-texto"><strong>¿Tiene licencia, SOAT o tecnomecánica?</strong><small>No es obligatorio. Si los tiene, presione aquí para subirlos.</small></span>
+              <ChevronDown size={20} style={{ transform: conDocs ? 'rotate(180deg)' : undefined }} />
+            </button>
+            {conDocs && DOCUMENTOS.map(({ k, nombre }) => (
               <div key={k} className="documento">
                 <CampoFoto etiqueta={nombre} camara="environment" {...foto(k)} />
                 <label className="campo"><span>Vence <small>(opcional)</small></span>

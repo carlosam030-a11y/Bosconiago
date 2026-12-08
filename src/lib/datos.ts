@@ -33,6 +33,29 @@ export interface PerfilConductor {
   // Fechas de vencimiento (AAAA-MM-DD) de los documentos que tenga. Todo opcional por ahora (Carlos 2026-12-08):
   // se registra con o sin licencia/SOAT/tecnomecánica; después se decide cómo lo ve el pasajero.
   vencimientos?: { licencia?: string; soat?: string; tecnomecanica?: string };
+  // Para que el conductor sea confiable (Carlos 2026-12-08): dónde vive exactamente y a quién llamar.
+  barrio?: string;
+  referencia_casa?: string; // "casa blanca de rejas verdes, al lado de la tienda…"
+  casa?: { lat: number; lng: number }; // punto de la casa (GPS al registrarse en su casa)
+  contacto?: { nombre: string; parentesco: string; telefono: string }; // familiar o conocido
+  verificacion?: VerificacionIA; // lo que revisó la inteligencia artificial (solo lo ve el administrador)
+}
+
+// Revisión automática de las fotos del conductor (Cloud Function verificarConductor + Gemini).
+export interface VerificacionIA {
+  fecha: number;
+  error?: string;
+  cedula_numero_leido?: string;
+  cedula_nombre_leido?: string;
+  coincide_cedula?: boolean; // número de la foto = número escrito
+  coincide_nombre?: boolean;
+  es_cedula_colombiana?: boolean;
+  misma_persona?: 'si' | 'no' | 'no_se'; // la cara de la cédula vs. la foto de perfil
+  placa_leida?: string;
+  coincide_placa?: boolean;
+  vehiculo_coincide?: boolean; // tipo y color de la foto vs. lo escrito
+  foto_de_pantalla?: boolean; // alguna foto parece tomada a una pantalla o editada
+  observaciones?: string;
 }
 
 // Colección futura: `usuarios`
@@ -49,6 +72,15 @@ export interface Usuario {
   saldo?: number; // pesos, prepago
   en_linea?: boolean;
   motivo_estado?: string;
+  calificacion?: { suma: number; cantidad: number }; // estrellas recibidas (la suma la lleva la función calificaciones)
+}
+
+export interface Calificacion { estrellas: number; comentario?: string; fecha: number }
+
+// Promedio de estrellas (null si nadie lo ha calificado).
+export function promedio(u?: Pick<Usuario, 'calificacion'> | null): { valor: number; cantidad: number } | null {
+  const c = u?.calificacion;
+  return c && c.cantidad > 0 ? { valor: Math.round((c.suma / c.cantidad) * 10) / 10, cantidad: c.cantidad } : null;
 }
 
 // Colección futura: `movimientos_saldo` (recargas que hace el administrador y comisiones que descuenta cada carrera)
@@ -187,6 +219,8 @@ export interface Viaje {
   iniciado?: number; // empezó el viaje (aquí se descuenta la comisión)
   comision?: number;
   terminado?: number;
+  calificacion_conductor?: Calificacion; // la que el pasajero le da al conductor
+  calificacion_pasajero?: Calificacion; // la que el conductor le da al pasajero
 }
 
 // Subcolección `viajes/{id}/ofertas/{conductorId}`: lo que responde cada conductor (acepta el precio o propone otro).
@@ -380,6 +414,10 @@ export async function registrar(d: DatosRegistro): Promise<void> {
     const p = d.perfil;
     if (!p || p.cedula.replace(/\D/g, '').length < 6) throw new Error('Escriba su número de cédula.');
     if (p.direccion.trim().length < 5) throw new Error('Escriba la dirección donde vive.');
+    if (!p.barrio?.trim()) throw new Error('Escriba el barrio donde vive.');
+    const ct = p.contacto;
+    if (!ct || ct.nombre.trim().length < 3 || limpiarTelefono(ct.telefono).length !== 10) throw new Error('Escriba el nombre y el celular de un familiar o conocido.');
+    if (limpiarTelefono(ct.telefono) === tel) throw new Error('El celular del familiar debe ser distinto al suyo.');
     const faltan = (['perfil', 'cedula', 'vehiculo', 'placa'] as const).filter((k) => !p.fotos[k]);
     if (faltan.length) throw new Error('Faltan fotos: ' + faltan.map((k) => NOMBRE_FOTO[k]).join(', ') + '.');
     u.vehiculo = {
@@ -393,14 +431,34 @@ export async function registrar(d: DatosRegistro): Promise<void> {
     u.en_linea = false;
     privado = {
       cedula: p.cedula.replace(/\D/g, ''), direccion: p.direccion.trim(), vencimientos: p.vencimientos ?? {},
+      barrio: p.barrio?.trim(), referencia_casa: p.referencia_casa?.trim(), casa: p.casa,
+      contacto: { nombre: ct.nombre.trim(), parentesco: ct.parentesco.trim(), telefono: limpiarTelefono(ct.telefono) },
       fotos: Object.fromEntries((['cedula', 'cedula_reverso', 'placa', 'licencia', 'soat', 'tecnomecanica'] as const).filter((k) => p.fotos[k]).map((k) => [k, p.fotos[k]])),
     };
   }
+  let creado: User | null = null;
   try {
     const { user } = await createUserWithEmailAndPassword(auth, correo(tel), clave(d.pin));
-    if (privado) await setDoc(doc(db, 'usuarios_privado', user.uid), privado);
-    await setDoc(doc(db, 'usuarios', user.uid), limpiar(u));
-  } catch (e) { throw mensajeError(e); }
+    creado = user;
+    if (privado && u.vehiculo) {
+      // Una cédula y una placa solo se registran una vez (si ya existen, Firebase no deja crearlas de nuevo).
+      const cedula = String(privado.cedula);
+      const placa = u.vehiculo.placa.replace(/[^A-Z0-9]/g, '');
+      try { await setDoc(doc(db, 'registros_unicos', 'cedula_' + cedula), { uid: user.uid, fecha: Date.now() }); } catch { throw new Error('Esa cédula ya está registrada con otro celular. Hable con el administrador.'); }
+      try { await setDoc(doc(db, 'registros_unicos', 'placa_' + placa), { uid: user.uid, fecha: Date.now() }); } catch {
+        await deleteDoc(doc(db, 'registros_unicos', 'cedula_' + cedula)).catch(() => undefined);
+        throw new Error('Esa placa ya está registrada por otro conductor. Hable con el administrador.');
+      }
+      await setDoc(doc(db, 'usuarios', user.uid), limpiar(u));
+      await setDoc(doc(db, 'usuarios_privado', user.uid), limpiar(privado)); // al crearse, la IA revisa las fotos
+    } else {
+      await setDoc(doc(db, 'usuarios', user.uid), limpiar(u));
+    }
+  } catch (e) {
+    // Si algo falló después de crear la cuenta, se borra para que pueda intentar de nuevo con el mismo celular.
+    if (creado && !(await getDoc(doc(db, 'usuarios', creado.uid)).then((x) => x.exists()).catch(() => false))) await creado.delete().catch(() => undefined);
+    throw mensajeError(e);
+  }
 }
 
 // Firestore no acepta campos "undefined".
@@ -412,14 +470,20 @@ function limpiar<T extends object>(o: T): T {
 export async function conDocumentos(u: Usuario): Promise<Usuario> {
   const s = await getDoc(doc(db, 'usuarios_privado', u.id));
   if (!s.exists()) return u;
-  const p = s.data() as { cedula: string; direccion: string; vencimientos?: PerfilConductor['vencimientos']; fotos?: Partial<FotosConductor> };
+  const p = s.data() as Omit<PerfilConductor, 'descripcion' | 'fotos'> & { fotos?: Partial<FotosConductor> };
   return {
     ...u,
     perfil: {
+      ...p,
       descripcion: u.perfil?.descripcion ?? '', cedula: p.cedula, direccion: p.direccion, vencimientos: p.vencimientos,
       fotos: { ...(u.perfil?.fotos ?? {}), ...(p.fotos ?? {}) } as FotosConductor,
     },
   };
+}
+
+// El administrador pide que la IA vuelva a revisar las fotos de un conductor.
+export async function pedirRevisionIA(conductorId: string) {
+  try { await updateDoc(doc(db, 'usuarios_privado', conductorId), { pedir_revision: true }); } catch (e) { throw mensajeError(e); }
 }
 
 // ---------- Consultas ----------
@@ -649,6 +713,16 @@ export async function iniciarViaje(v: Viaje, c: Usuario) {
 
 export async function terminarViaje(v: Viaje) {
   try { await updateDoc(doc(db, 'viajes', v.id), { estado: 'terminado', terminado: Date.now() }); } catch (e) { throw mensajeError(e); }
+}
+
+// Al terminar, cada uno califica al otro (1 a 5 estrellas y un comentario opcional). Solo una vez.
+export async function calificar(viajeId: string, a: 'conductor' | 'pasajero', estrellas: number, comentario = '') {
+  if (!Number.isInteger(estrellas) || estrellas < 1 || estrellas > 5) throw new Error('Escoja de 1 a 5 estrellas.');
+  try {
+    await updateDoc(doc(db, 'viajes', viajeId), {
+      [a === 'conductor' ? 'calificacion_conductor' : 'calificacion_pasajero']: limpiar({ estrellas, comentario: comentario.trim() || undefined, fecha: Date.now() }),
+    });
+  } catch (e) { throw mensajeError(e); }
 }
 
 // El conductor no puede ir: el viaje vuelve a buscar conductor (antes de empezar; no se cobra comisión).

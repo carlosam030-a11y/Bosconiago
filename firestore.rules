@@ -50,6 +50,13 @@ service cloud.firestore {
       allow update, delete: if esAdmin();
     }
 
+    // Cédulas y placas ya registradas (una sola cuenta por cédula y por placa). Nadie las puede leer ni cambiar.
+    match /registros_unicos/{id} {
+      allow read: if esAdmin();
+      allow create: if conSesion() && request.resource.data.uid == request.auth.uid;
+      allow delete: if esAdmin() || (conSesion() && resource.data.uid == request.auth.uid);
+    }
+
     // Dónde va cada conductor conectado (lo ven los pasajeros en el mapa).
     match /ubicaciones/{uid} {
       allow read: if conSesion();
@@ -87,6 +94,7 @@ service cloud.firestore {
     match /viajes/{id} {
       function viaje() { return resource.data; }
       function nuevo() { return request.resource.data; }
+      function estrellasValidas(c) { return c.estrellas is int && c.estrellas >= 1 && c.estrellas <= 5; }
       function yo() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
       allow read: if conSesion();
       allow create: if conSesion() && nuevo().pasajero_id == request.auth.uid && nuevo().estado == 'buscando';
@@ -113,7 +121,13 @@ service cloud.firestore {
                   && getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.saldo
                      == get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.saldo - nuevo().comision)
               || (viaje().estado == 'en_curso' && nuevo().estado == 'terminado' && soloCambia(['estado', 'terminado']))
-           ));
+              || (viaje().estado == 'terminado' && !('calificacion_pasajero' in viaje())
+                  && soloCambia(['calificacion_pasajero']) && estrellasValidas(nuevo().calificacion_pasajero))
+           ))
+        // Calificaciones al terminar: el pasajero al conductor (una sola vez).
+        || (conSesion() && viaje().pasajero_id == request.auth.uid && viaje().estado == 'terminado'
+            && !('calificacion_conductor' in viaje())
+            && soloCambia(['calificacion_conductor']) && estrellasValidas(nuevo().calificacion_conductor));
 
       // Ofertas de los conductores (una por conductor; el id es el del conductor).
       match /ofertas/{cid} {

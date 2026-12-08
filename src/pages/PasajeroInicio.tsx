@@ -15,6 +15,7 @@ import { alcanzaMoto, BOSCONIA, dentroDeBosconia, destinoPermitido, distanciaKm,
 import { enlaceLlamar, enlaceWhatsapp, sonar } from '../lib/avisos';
 import { minutosLlegada, textoMetros, useAhora, useConductores, useOfertas, useUbicacion, useUsuario } from '../lib/vivos';
 import PerfilConductor from '../componentes/PerfilConductor';
+import { Calificar, Promedio } from '../componentes/Estrellas';
 import type { VehiculoMapa } from '../componentes/Mapa';
 import { useDatos, useSesion } from '../lib/sesion';
 import { IconoCategoria, IconoVehiculo } from '../componentes/Iconos';
@@ -60,9 +61,10 @@ export default function PasajeroInicio() {
                 <CheckCircle2 size={44} className="color-verde" style={{ margin: '0 auto' }} />
                 <p>Gracias por viajar con BosconiaGo.</p>
                 <p>Pague <strong>{pesos(cierre.precio_final ?? cierre.precio_ofrecido)}</strong> en {(NOMBRE_PAGO[cierre.pago] ?? 'efectivo').toLowerCase()} a {cierre.conductor?.nombre.split(' ')[0] ?? 'su conductor'}.</p>
+                {!cierre.calificacion_conductor && <Calificar viajeId={cierre.id} a="conductor" nombre={cierre.conductor?.nombre.split(' ')[0] ?? 'su conductor'} alTerminar={() => setCierre(null)} />}
               </>
             ) : <p>El viaje fue cancelado. Puede pedir otro cuando quiera.</p>}
-            <button className="boton boton-principal" onClick={() => setCierre(null)}>Listo</button>
+            {(cierre.estado !== 'terminado' || cierre.calificacion_conductor) && <button className="boton boton-principal" onClick={() => setCierre(null)}>Listo</button>}
           </div>
         </Ventana>
       )}
@@ -512,7 +514,7 @@ function TarjetaOferta({ oferta, viaje, ahora, alDescartar }: { oferta: Oferta; 
       <div className="perfil-cabeza">
         {foto ? <img className="avatar" src={foto} alt={oferta.nombre} onClick={() => setVerPerfil(true)} /> : <span className="avatar" />}
         <div className="opcion-texto">
-          <strong>{oferta.nombre}</strong>
+          <strong>{oferta.nombre} <Promedio usuario={perfil} /></strong>
           <small>{NOMBRE_VEHICULO[oferta.tipo]} {oferta.marca} · {oferta.color}</small>
           <span><span className="placa">{oferta.placa}</span>{oferta.distancia_m != null && <small className="apagado"> · a {textoMetros(oferta.distancia_m / 1000)}, llega en {minutosLlegada(oferta.distancia_m / 1000)} min</small>}</span>
         </div>
@@ -580,6 +582,7 @@ function EnViaje({ viaje }: { viaje: Viaje }) {
                 {foto ? <img className="avatar grande" src={foto} alt={c.nombre} onClick={() => setVerPerfil(true)} /> : <span className="avatar grande" />}
                 <div className="opcion-texto">
                   <h2>{c.nombre}</h2>
+                  <Promedio usuario={conductor} />
                   <small>{NOMBRE_VEHICULO[tipo]} {c.marca} · {c.color}</small>
                   <span><span className="placa placa-grande">{c.placa}</span></span>
                 </div>

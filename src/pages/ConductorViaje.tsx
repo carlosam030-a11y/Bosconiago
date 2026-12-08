@@ -8,9 +8,10 @@ import {
 } from '../lib/datos';
 import { distanciaKm, textoDistancia, type LatLng } from '../lib/geo';
 import { enlaceLlamar, enlaceRuta, enlaceWhatsapp, sonar } from '../lib/avisos';
-import { minutosLlegada, textoMetros, useAhora } from '../lib/vivos';
+import { minutosLlegada, textoMetros, useAhora, useUsuario } from '../lib/vivos';
 import { Aviso, Barra } from '../componentes/Comunes';
 import Mapa from '../componentes/Mapa';
+import { Promedio } from '../componentes/Estrellas';
 
 // Hasta dónde ve solicitudes un conductor de moto/motocarro (km desde donde está hasta la recogida).
 const RADIO_SOLICITUDES_KM = 4;
@@ -60,6 +61,7 @@ function TarjetaSolicitud({ viaje, km, conductor, config }: { viaje: Viaje; km: 
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
   const ahora = useAhora(1000);
+  const pasajero = useUsuario(viaje.pasajero_id);
   useEffect(() => escucharMiOferta(viaje.id, conductor.id, setMia), [viaje.id, conductor.id]);
   useEffect(() => { if (!abierta) setContra(base ? base + 500 : 0); }, [base, abierta]);
 
@@ -78,7 +80,7 @@ function TarjetaSolicitud({ viaje, km, conductor, config }: { viaje: Viaje; km: 
     <section className={`tarjeta solicitud ${vigente ? 'solicitud-ofertada' : ''}`}>
       <div className="solicitud-cabeza">
         <div>
-          <strong>{viaje.pasajero_nombre.split(' ')[0]}</strong>
+          <strong>{viaje.pasajero_nombre.split(' ')[0]} <Promedio usuario={pasajero} nuevo="Pasajero nuevo" /></strong>
           <small>{km != null ? `A ${textoMetros(km)} de usted` : 'Cerca'} · {textoDistancia(viaje.distancia_km)} de viaje</small>
         </div>
         <div className="solicitud-precio">{base ? pesos(base) : 'A convenir'}</div>

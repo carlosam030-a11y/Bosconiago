@@ -62,8 +62,8 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
 - MAPA = GOOGLE MAPS (Carlos 2026-12-08): `src/lib/google.ts` (llave "BosconiaGo web", restringida a bosconiago.web.app
   y bosconiago.firebaseapp.com, APIs Maps JavaScript + Places API (New); proyecto bosconiago con su PROPIA cuenta de
   facturación "BosconiaGo", separada de CMMS). Búsqueda mientras se escribe = Places Autocomplete (New) limitada a la
-  caja de Bosconia, con sesión; al escoger, fetchFields(location). 10.000 usos gratis/mes por servicio; Carlos quiere
-  topes diarios (cuotas) y alerta de presupuesto de 1 USD. Leaflet/OSM/CARTO/Photon ya no se usan.
+  caja de Bosconia, con sesión; al escoger, fetchFields(location). 10.000 usos gratis/mes por servicio; PUESTOS (2026-12-08): 300/día en Map loads,
+  Autocomplete y GetPlace; presupuesto "Alerta BosconiaGo 1 USD". Las búsquedas se guardan en memoria (yaBuscado) para no repetir. Leaflet/OSM/CARTO/Photon ya no se usan.
 - Pin de recogida = círculo negro; destino = pin amarillo con cuadro negro; ruta = línea negra curva.
 
 ## Pantallas
@@ -96,9 +96,33 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
 - Administrador (`AdminInicio.tsx`): indicadores, conductores (aprobar, rechazar/suspender con motivo, recargar saldo,
   WhatsApp), pasajeros, ajustes (comisión fija y tarifas por vehículo: arranque, por km, mínima).
 
+## Viaje completo (2026-12-08) — `ConductorViaje.tsx`, `PasajeroInicio.tsx`, `src/lib/vivos.ts`, `src/lib/avisos.ts`
+- Conductor conectado: GPS (`useGpsConductor`) guarda `ubicaciones/{uid}` {lat,lng,tipo,en_linea,t} cada 25 m o 30 s; pantalla
+  encendida (wakeLock). Solicitudes = viajes "buscando" de su tipo, a ≤ 4 km (carro: todas), suenan al llegar (`sonar`).
+  Responde con OFERTA `viajes/{id}/ofertas/{uid}` (acepta el precio o propone otro); vale 3 min (VIGENCIA_OFERTA_MS).
+- Pasajero: ve conductores conectados en el mapa (inicio, confirmar con "N conectados · el más cerca a X m", esperando);
+  ofertas con foto, estrellas, vehículo, placa, distancia y barra de tiempo; Aceptar / Perfil / No (`escogerOferta`, transacción).
+- Viaje aceptado: el pasajero ve al conductor moverse, "llega en X min", llamar/WhatsApp; el conductor: Ruta (abre Google
+  Maps del teléfono, gratis), "Ya llegué" (suena al pasajero), "El pasajero subió: empezar viaje" = se DESCUENTA la comisión
+  (transacción viaje + saldo + movimientos_saldo; las reglas exigen que el saldo baje exactamente comisionPara), "Terminar".
+  "No puedo ir" (antes de empezar) devuelve el viaje a "buscando" sin cobro. Pasajero puede cancelar antes de empezar.
+- CALIFICACIÓN (Carlos 2026-12-08): al terminar, el pasajero califica al conductor y el conductor al pasajero (1–5 estrellas
+  + comentario; `calificacion_conductor` / `calificacion_pasajero` en el viaje, una vez). La función `calificaciones` suma a
+  usuarios.calificacion {suma, cantidad}; `<Promedio>` muestra ★ 4,8 (23) en ofertas, perfil, viaje y solicitudes.
+
+## Conductores confiables (Carlos 2026-12-08)
+- Registro: dirección + BARRIO + referencia + "Estoy en mi casa: guardar la ubicación" (opcional, `casa`), CONTACTO de un
+  familiar (nombre, parentesco, celular distinto) obligatorio. Foto de la cara solo tomada en el momento (`soloCamara`).
+  Licencia/SOAT/tecnomecánica OPCIONALES detrás de "¿Tiene licencia, SOAT o tecnomecánica? presione aquí" (se aprueba sin ellos
+  por ahora). NO poner RUNT, SIMIT ni consultas externas (Carlos).
+- Una cédula y una placa = una cuenta: `registros_unicos/cedula_<n>` y `placa_<P>` (create-only); el celular ya es único.
+- Función `verificarConductor` (onDocumentWritten usuarios_privado): Gemini compara cédula (número y nombre), cara de la cédula
+  vs. selfie, placa de la foto, vehículo vs. lo escrito y fotos de pantalla/editadas → usuarios_privado.verificacion. Lo ve el
+  admin en "Perfil y documentos" (Revisión automática; "Revisar de nuevo" = pedir_revision true). No aprueba sola.
+
 ## Orden de trabajo acordado
 1. Base (hecho). 2. Pasajero: mapa, origen y destino, ofrecer precio (hecho).
-3. Conductor: solicitudes cercanas, aceptar o contraofertar, iniciar y terminar viaje (descuenta comisión).
+3. Conductor: solicitudes cercanas, aceptar o contraofertar, iniciar y terminar viaje (descuenta comisión) (hecho 2026-12-08).
 4. Administrador: lo que falte (viajes, reportes). 5. Entregas. 6. Firebase, notificaciones con sonido, APK.
 
 ## Reglas
