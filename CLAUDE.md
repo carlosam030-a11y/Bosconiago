@@ -132,6 +132,13 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
   vs. selfie, placa de la foto, vehículo vs. lo escrito y fotos de pantalla/editadas → usuarios_privado.verificacion. Lo ve el
   admin en "Perfil y documentos" (Revisión automática; "Revisar de nuevo" = pedir_revision true). No aprueba sola.
 
+## Mi perfil y documentos del conductor (Carlos 2026-12-08) — `src/pages/MiPerfil.tsx`, `guardarMiPerfil` (datos.ts)
+- Tarjeta «Mi perfil y documentos» en el inicio del conductor (avisa qué le falta subir). Ruta /mi-perfil: puede subir o cambiar sus
+  fotos (suya, vehículo, placa, cédula, licencia, SOAT, tecnomecánica con vencimiento), dirección, barrio, referencia, ubicación de casa,
+  familiar y «Sobre mí». NO puede cambiar cédula, placa ni tipo de vehículo (los corrige el admin). Al cambiar fotos se pide
+  `pedir_revision` para que la IA las revise de nuevo. Reglas: usuarios_privado permite update al dueño solo en esos campos
+  (hay que PUBLICAR las reglas: `firebase deploy --only firestore:rules`).
+
 ## Promociones de lanzamiento (Carlos 2026-12-08) — config.promo, `Fidelidad.tsx`
 - Conductor: al APROBARLO por primera vez se le regalan $1.500 de saldo = 5 carreras (bono_conductor; Carlos lo bajó de $2.000), solo a los primeros 50
   (cupo_bono; contador bonos_dados en config). CARRO: $3.000 de regalo (promo.bono_carro), mismo cupo de 50. Movimiento "Regalo de bienvenida (conductor N de 50)". Carlos: 20 carreras era mucho.

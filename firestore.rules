@@ -46,7 +46,10 @@ service cloud.firestore {
     match /usuarios_privado/{uid} {
       allow read: if esAdmin() || (conSesion() && request.auth.uid == uid);
       allow create: if conSesion() && request.auth.uid == uid;
-      allow update, delete: if esAdmin();
+      // El conductor puede completar o corregir su dirección, contacto, documentos y fotos (no su cédula).
+      allow update: if esAdmin() || (conSesion() && request.auth.uid == uid
+        && soloCambia(['fotos', 'vencimientos', 'direccion', 'barrio', 'referencia_casa', 'casa', 'contacto', 'pedir_revision']));
+      allow delete: if esAdmin();
     }
 
     match /movimientos_saldo/{id} {

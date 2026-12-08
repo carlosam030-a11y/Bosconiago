@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Clock, XCircle, Plus } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Clock, XCircle, Plus, FileText } from 'lucide-react';
+import { faltantes } from './MiPerfil';
 import { primerNombre, cambiarEnLinea, comisionDe, leerConfig, leerViaje, movimientosDe, pesos, viajeDelConductor, type Viaje } from '../lib/datos';
 import { Calificar, Promedio } from '../componentes/Estrellas';
 import { pantallaEncendida } from '../lib/avisos';
@@ -71,6 +73,14 @@ export default function ConductorInicio() {
           </>
         )}
       </header>
+
+      <Link to="/mi-perfil" className="tarjeta tarjeta-enlace">
+        <FileText size={22} />
+        <span className="opcion-texto">
+          <strong>Mi perfil y documentos</strong>
+          <small>{faltantes(usuario).length ? `Le falta subir: ${faltantes(usuario).join(', ')}. Toque para completar o editar.` : 'Toque para editar sus datos o cambiar sus fotos.'}</small>
+        </span>
+      </Link>
 
       {estado === 'pendiente' && (
         <section className="tarjeta estado-cuenta">

@@ -480,6 +480,45 @@ export async function registrar(d: DatosRegistro): Promise<void> {
   }
 }
 
+// El conductor completa o corrige su perfil y sus documentos (Carlos 2026-12-08: quien no subió algo al registrarse puede volver).
+// No puede cambiar su cédula, placa ni tipo de vehículo (esos datos fijan su cuenta): eso lo corrige el administrador.
+export interface CambiosPerfil {
+  descripcion?: string;
+  direccion?: string; barrio?: string; referencia_casa?: string; casa?: { lat: number; lng: number };
+  contacto?: { nombre: string; parentesco: string; telefono: string };
+  fotos?: Partial<FotosConductor>;
+  vencimientos?: { licencia?: string; soat?: string; tecnomecanica?: string };
+}
+export async function guardarMiPerfil(uid: string, c: CambiosPerfil, telefonoPropio: string): Promise<void> {
+  if (c.direccion !== undefined && c.direccion.trim().length < 5) throw new Error('Escriba la dirección donde vive.');
+  if (c.barrio !== undefined && !c.barrio.trim()) throw new Error('Escriba el barrio donde vive.');
+  if (c.descripcion !== undefined && c.descripcion.trim().length < 15) throw new Error('Escriba unas palabras sobre usted (mínimo una frase).');
+  if (c.contacto) {
+    const t = limpiarTelefono(c.contacto.telefono);
+    if (c.contacto.nombre.trim().length < 3 || t.length !== 10) throw new Error('Escriba el nombre y el celular (10 números) de un familiar o conocido.');
+    if (t === limpiarTelefono(telefonoPropio)) throw new Error('El celular del familiar debe ser distinto al suyo.');
+    c = { ...c, contacto: { nombre: c.contacto.nombre.trim(), parentesco: c.contacto.parentesco.trim(), telefono: t } };
+  }
+  const f = c.fotos ?? {};
+  // Lo que ve el pasajero (descripción, foto suya y del vehículo) va en usuarios; lo demás en usuarios_privado.
+  const publico: Record<string, unknown> = {};
+  if (c.descripcion !== undefined) publico['perfil.descripcion'] = c.descripcion.trim();
+  if (f.perfil) publico['perfil.fotos.perfil'] = f.perfil;
+  if (f.vehiculo) publico['perfil.fotos.vehiculo'] = f.vehiculo;
+  const privado: Record<string, unknown> = {};
+  for (const k of ['direccion', 'barrio', 'referencia_casa'] as const) if (c[k] !== undefined) privado[k] = c[k]!.trim();
+  if (c.casa) privado.casa = c.casa;
+  if (c.contacto) privado.contacto = c.contacto;
+  for (const k of ['cedula', 'cedula_reverso', 'placa', 'licencia', 'soat', 'tecnomecanica'] as const) if (f[k]) privado['fotos.' + k] = f[k];
+  for (const k of ['licencia', 'soat', 'tecnomecanica'] as const) if (c.vencimientos?.[k]) privado['vencimientos.' + k] = c.vencimientos[k];
+  const cambioDocs = Object.keys(privado).some((k) => k.startsWith('fotos.')) || !!f.perfil || !!f.vehiculo;
+  if (cambioDocs) privado.pedir_revision = true; // la revisión automática vuelve a mirar las fotos nuevas
+  try {
+    if (Object.keys(publico).length) await updateDoc(doc(db, 'usuarios', uid), publico);
+    if (Object.keys(privado).length) await updateDoc(doc(db, 'usuarios_privado', uid), privado);
+  } catch (e) { throw mensajeError(e); }
+}
+
 // Firestore no acepta campos "undefined".
 function limpiar<T extends object>(o: T): T {
   return JSON.parse(JSON.stringify(o)) as T;

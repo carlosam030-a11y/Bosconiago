@@ -4,6 +4,7 @@ import Ingreso from './pages/Ingreso';
 import Registro from './pages/Registro';
 import PasajeroInicio from './pages/PasajeroInicio';
 import ConductorInicio from './pages/ConductorInicio';
+import MiPerfil from './pages/MiPerfil';
 import AdminInicio from './pages/AdminInicio';
 import Bendicion from './componentes/Bendicion';
 
@@ -27,6 +28,7 @@ export default function App() {
     <>
       <Routes>
         <Route path="/" element={inicio} />
+        {usuario.rol === 'conductor' && <Route path="/mi-perfil" element={<MiPerfil />} />}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <Bendicion key={usuario.id} usuarioId={usuario.id} nombre={usuario.nombre} rol={usuario.rol} />
