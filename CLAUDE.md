@@ -19,7 +19,8 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
 ## Firebase
 - Proyecto `bosconiago` (cuenta de la esposa de Carlos; Carlos es Propietario). Totalmente aparte del proyecto de la
   empresa `cmms-equipo-menor`: nunca mezclar datos ni llaves. `.firebaserc` y `firebase.json` (Hosting, carpeta dist).
-- Dirección: https://bosconiago.web.app (cuando Carlos conecte GitHub con `firebase init hosting:github` desde su PC).
+- Dirección: https://bosconiago.web.app. Se publica sola con cada cambio en main (`.github/workflows/publicar.yml`, secreto
+  FIREBASE_SERVICE_ACCOUNT_BOSCONIAGO). Carlos tiene la carpeta en C:\Users\carlo\Documents\Bosconiago.
 
 ## Datos — `src/lib/datos.ts`
 - HOY no hay Firebase (Carlos va a crear una cuenta de Firebase nueva para esta app). Todo se guarda en el teléfono
