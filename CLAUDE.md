@@ -33,8 +33,12 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
 
 ## Diseño (Carlos 2026-12-08: no le gustó el verde)
 - Estilo de app de viajes profesional tipo Uber/inDrive: negro tinta #111214 + amarillo taxi #ffc21a, fondos claros,
-  letra Plus Jakarta Sans, mapa grande con "hoja" blanca que sube desde abajo. Fondo de calles OpenStreetMap con filtro suave.
-  CARTO quedó en blanco (pide llave). Al lanzar, pasar a un proveedor con llave (MapTiler) o vector OpenFreeMap.
+  letra Plus Jakarta Sans, mapa grande con "hoja" blanca que sube desde abajo.
+- MAPA = GOOGLE MAPS (Carlos 2026-12-08): `src/lib/google.ts` (llave "BosconiaGo web", restringida a bosconiago.web.app
+  y bosconiago.firebaseapp.com, APIs Maps JavaScript + Places API (New); proyecto bosconiago con su PROPIA cuenta de
+  facturación "BosconiaGo", separada de CMMS). Búsqueda mientras se escribe = Places Autocomplete (New) limitada a la
+  caja de Bosconia, con sesión; al escoger, fetchFields(location). 10.000 usos gratis/mes por servicio; Carlos quiere
+  topes diarios (cuotas) y alerta de presupuesto de 1 USD. Leaflet/OSM/CARTO/Photon ya no se usan.
 - Pin de recogida = círculo negro; destino = pin amarillo con cuadro negro; ruta = línea negra curva.
 
 ## Pantallas
@@ -44,9 +48,10 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
   cédula frente (obligatorias), cédula atrás y licencia (opcionales); 4) "Sobre mí" (descripción corta con atajos) y
   vista previa de cómo lo verá el pasajero. Fotos comprimidas (`src/lib/fotos.ts`); `PerfilConductor.tsx` muestra el
   perfil (pasajero: foto, nombre, vehículo, placa, descripción, foto del vehículo; admin `completo`: + documentos).
-- Pasajero (`PasajeroInicio.tsx`), como Uber/inDrive: inicio con mapa y "¿A dónde vas?" + atajos (recientes y lugares);
+- Pasajero (`PasajeroInicio.tsx`), como Uber/inDrive: inicio con mapa y "¿A dónde vas?" que se ESCRIBE AHÍ MISMO abajo
+  (Carlos: no otra pantalla), resultados mientras escribe (`ResultadosLugar.tsx`) + atajos (recientes y lugares);
   buscador a pantalla completa (`BuscadorLugar.tsx`): escribir sitio o dirección, filtrar por categoría, "Mi ubicación
-  actual", recientes, lugares del administrador y resultados de Photon (OSM) dentro de Bosconia; "Fijar en el mapa"
+  actual", recientes, lugares del administrador y resultados de Google dentro de Bosconia; "Fijar en el mapa"
   (pin fijo en el centro, se mueve el mapa, nombre/dirección y referencia opcionales); confirmar: vehículos con precio
   sugerido, oferta −/+ $500 (nunca menos de la mínima), referencia y comentario para el conductor; espera.
 - Lugares (`lugares` + pestaña Lugares del admin, `AdminLugares.tsx`): nombre, categoría (mercado, salud, plaza,

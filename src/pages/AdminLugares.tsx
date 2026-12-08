@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { borrarLugar, guardarLugar, listarLugares, type CategoriaLugar } from '../lib/datos';
-import { buscarEnInternet, CATEGORIAS, LUGARES_SUGERIDOS, NOMBRE_CATEGORIA, normalizar, type ResultadoInternet } from '../lib/lugares';
+import { buscarEnInternet, CATEGORIAS, LUGARES_SUGERIDOS, NOMBRE_CATEGORIA, normalizar, ubicarResultado, type ResultadoInternet } from '../lib/lugares';
 import { BOSCONIA, dentroDeBosconia, type LatLng } from '../lib/geo';
 import { useDatos } from '../lib/sesion';
 import { IconoCategoria } from '../componentes/Iconos';
@@ -64,7 +64,7 @@ function EditorLugar({ inicial, alCerrar }: { inicial: Borrador; alCerrar: () =>
     setResultados([]);
     if (buscar.trim().length < 3) return;
     const c = new AbortController();
-    const t = setTimeout(() => { buscarEnInternet(buscar + ' Bosconia', c.signal).then(setResultados).catch(() => setResultados([])); }, 500);
+    const t = setTimeout(() => { buscarEnInternet(buscar, c.signal).then(setResultados).catch(() => setResultados([])); }, 500);
     return () => { clearTimeout(t); c.abort(); };
   }, [buscar]);
 
@@ -89,13 +89,17 @@ function EditorLugar({ inicial, alCerrar }: { inicial: Borrador; alCerrar: () =>
         <Mapa fijar="destino" centro={irA} alMover={setCentro} alto="42dvh" />
         <div className="contenido formulario">
           <div className="campo-con-icono campo"><Search size={18} />
-            <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar en el mapa para acercarse (opcional)" style={{ paddingLeft: 40 }} />
+            <input value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar en Google (ej: Iglesia del Carmen)" style={{ paddingLeft: 40 }} />
           </div>
           {resultados.length > 0 && (
             <section className="tarjeta lista-simple">
               {resultados.map((r) => (
-                <button key={r.nombre + r.lat} className="fila-lugar" style={{ padding: '10px 0' }}
-                  onClick={() => { setIrA({ lat: r.lat, lng: r.lng }); setBuscar(''); if (!b.nombre) setB({ ...b, nombre: r.nombre }); }}>
+                <button key={r.prediccion.placeId} className="fila-lugar" style={{ padding: '10px 0' }}
+                  onClick={() => void ubicarResultado(r).then((p) => {
+                    if (!p) return;
+                    setIrA({ lat: p.lat, lng: p.lng }); setBuscar('');
+                    setB((x) => ({ ...x, nombre: x.nombre || p.nombre, direccion: x.direccion || (p.direccion ?? '').replace(/, Colombia$/, '') }));
+                  })}>
                   <span className="opcion-texto"><strong>{r.nombre}</strong><small>{r.detalle}</small></span>
                 </button>
               ))}

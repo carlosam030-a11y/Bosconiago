@@ -1,7 +1,8 @@
 // Búsqueda de lugares: primero los sitios que cargó el administrador (funcionan sin señal),
-// después los resultados del mapa abierto de internet (OpenStreetMap, servicio Photon), solo dentro de Bosconia.
+// después los resultados de Google Maps, solo dentro de Bosconia.
 import type { CategoriaLugar, Lugar } from './datos';
 import { BOSCONIA, RADIO_SERVICIO_KM, dentroDeBosconia } from './geo';
+import { cargarGoogle } from './google';
 
 export const CATEGORIAS: { id: CategoriaLugar; nombre: string }[] = [
   { id: 'mercado', nombre: 'Mercado' },
@@ -49,43 +50,49 @@ export function filtrarLugares(lugares: Lugar[], texto: string, categoria?: Cate
 export interface ResultadoInternet {
   nombre: string;
   detalle: string;
-  lat: number;
-  lng: number;
+  prediccion: google.maps.places.PlacePrediction;
 }
 
 // Caja alrededor de Bosconia para que el buscador no traiga sitios de otros pueblos.
-function cajaBosconia(): string {
+function cajaBosconia(): google.maps.LatLngBoundsLiteral {
   const dLat = RADIO_SERVICIO_KM / 111;
   const dLng = RADIO_SERVICIO_KM / (111 * Math.cos((BOSCONIA.lat * Math.PI) / 180));
-  return [BOSCONIA.lng - dLng, BOSCONIA.lat - dLat, BOSCONIA.lng + dLng, BOSCONIA.lat + dLat].join(',');
+  return { west: BOSCONIA.lng - dLng, south: BOSCONIA.lat - dLat, east: BOSCONIA.lng + dLng, north: BOSCONIA.lat + dLat };
 }
 
+// Una "sesión" de búsqueda: Google cobra menos si las letras que se escriben y el sitio escogido van juntos.
+let sesion: google.maps.places.AutocompleteSessionToken | null = null;
+
+// Búsqueda de Google mientras se escribe (iglesias, tiendas, direcciones de Bosconia).
 export async function buscarEnInternet(texto: string, senal?: AbortSignal): Promise<ResultadoInternet[]> {
   const q = texto.trim();
   if (q.length < 3) return [];
-  const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&bbox=${cajaBosconia()}&limit=8&lat=${BOSCONIA.lat}&lon=${BOSCONIA.lng}`;
-  // Si el servicio no responde en 6 segundos, se deja de esperar.
-  const limite = new AbortController();
-  const reloj = setTimeout(() => limite.abort(), 6000);
-  senal?.addEventListener('abort', () => limite.abort());
-  let r: Response;
-  try { r = await fetch(url, { signal: limite.signal }); } finally { clearTimeout(reloj); }
-  if (!r.ok) return [];
-  const datos = (await r.json()) as { features?: { geometry: { coordinates: [number, number] }; properties: Record<string, string | undefined> }[] };
-  const vistos = new Set<string>();
-  const salida: ResultadoInternet[] = [];
-  for (const f of datos.features ?? []) {
-    const [lng, lat] = f.geometry.coordinates;
-    if (!dentroDeBosconia({ lat, lng })) continue;
-    const pr = f.properties;
-    const calle = [pr.street, pr.housenumber].filter(Boolean).join(' ');
-    const nombre = pr.name || calle;
-    if (!nombre) continue;
-    const detalle = [pr.name ? calle : '', pr.district || pr.locality, pr.city || 'Bosconia'].filter(Boolean).join(' · ');
-    const clave = nombre + detalle;
-    if (vistos.has(clave)) continue;
-    vistos.add(clave);
-    salida.push({ nombre, detalle, lat, lng });
-  }
-  return salida;
+  await cargarGoogle();
+  const { AutocompleteSuggestion, AutocompleteSessionToken } = (await google.maps.importLibrary('places')) as google.maps.PlacesLibrary;
+  sesion ??= new AutocompleteSessionToken();
+  const { suggestions } = await AutocompleteSuggestion.fetchAutocompleteSuggestions({
+    input: q, sessionToken: sesion, locationRestriction: cajaBosconia(), origin: BOSCONIA,
+    language: 'es', region: 'co', includedRegionCodes: ['co'],
+  });
+  if (senal?.aborted) return [];
+  return suggestions
+    .map((s) => s.placePrediction)
+    .filter((p): p is google.maps.places.PlacePrediction => !!p)
+    .map((p) => ({
+      nombre: p.mainText?.text ?? p.text.text,
+      detalle: (p.secondaryText?.text ?? '').replace(/, Colombia$/, '') || 'Bosconia',
+      prediccion: p,
+    }));
+}
+
+// Al escoger un resultado de Google se pide dónde queda exactamente.
+export async function ubicarResultado(r: ResultadoInternet): Promise<{ lat: number; lng: number; nombre: string; direccion?: string } | null> {
+  const lugar = r.prediccion.toPlace();
+  await lugar.fetchFields({ fields: ['location', 'displayName', 'formattedAddress'] });
+  sesion = null; // la sesión termina al escoger
+  const loc = lugar.location;
+  if (!loc) return null;
+  const p = { lat: loc.lat(), lng: loc.lng() };
+  if (!dentroDeBosconia(p)) return null;
+  return { ...p, nombre: lugar.displayName || r.nombre, direccion: lugar.formattedAddress ?? undefined };
 }

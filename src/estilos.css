@@ -185,12 +185,6 @@ input, textarea, select { font: inherit; color: inherit; }
   border-radius: 12px; padding: 8px 11px; font-size: .78rem; color: var(--texto-suave); box-shadow: var(--sombra);
 }
 .pin-mapa { background: none; border: 0; }
-/* Colores del mapa más suaves y elegantes (menos chillones que el OpenStreetMap normal). */
-.capa-calles { filter: saturate(.55) contrast(.96) brightness(1.04); }
-.leaflet-container { font: inherit; background: #e9e7e2; }
-.leaflet-control-zoom { border: 0 !important; box-shadow: var(--sombra) !important; border-radius: 12px !important; overflow: hidden; }
-.leaflet-control-zoom a { width: 38px !important; height: 38px !important; line-height: 38px !important; color: var(--tinta) !important; }
-.leaflet-control-attribution { font-size: 10px !important; background: rgba(255,255,255,.75) !important; }
 .mapa-centro { position: absolute; left: 50%; top: 50%; z-index: 500; transform: translate(-50%, -100%); pointer-events: none; filter: drop-shadow(0 6px 6px rgba(0,0,0,.25)); transition: transform .15s; }
 .mapa-moviendo .mapa-centro { transform: translate(-50%, -118%); }
 .mapa-centro-sombra { position: absolute; left: 50%; top: 50%; z-index: 499; width: 10px; height: 4px; border-radius: 50%; background: rgba(0,0,0,.35); transform: translate(-50%, -50%); pointer-events: none; }

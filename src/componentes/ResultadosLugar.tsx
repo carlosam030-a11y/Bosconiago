@@ -1,9 +1,9 @@
 // Lista de resultados mientras la persona escribe a dónde va (se usa abajo en el inicio y en el buscador).
 // Orden: lugares cargados por el administrador (sin señal también), luego el mapa de internet dentro de Bosconia.
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Clock, Globe, MapPin } from 'lucide-react';
+import { Clock, MapPin, Navigation } from 'lucide-react';
 import { leerRecientes, listarLugares, type CategoriaLugar, type Punto } from '../lib/datos';
-import { buscarEnInternet, filtrarLugares, NOMBRE_CATEGORIA, type ResultadoInternet } from '../lib/lugares';
+import { buscarEnInternet, filtrarLugares, NOMBRE_CATEGORIA, ubicarResultado, type ResultadoInternet } from '../lib/lugares';
 import { useDatos, useSesion } from '../lib/sesion';
 import { IconoCategoria } from './Iconos';
 
@@ -23,17 +23,29 @@ export default function ResultadosLugar({ texto, categoria = null, verRecientes 
   const buscar = useDeferredValue(texto.trim());
   const [enInternet, setEnInternet] = useState<ResultadoInternet[]>([]);
   const [buscando, setBuscando] = useState(false);
+  const [fallo, setFallo] = useState(false);
+  const [ubicando, setUbicando] = useState('');
+
+  async function escogerDeGoogle(r: ResultadoInternet) {
+    setUbicando(r.nombre);
+    try {
+      const p = await ubicarResultado(r);
+      if (p) alEscoger({ lat: p.lat, lng: p.lng, nombre: p.nombre, referencia: '' });
+      else setFallo(true);
+    } catch { setFallo(true); } finally { setUbicando(''); }
+  }
 
   useEffect(() => {
     setEnInternet([]);
     setBuscando(false);
+    setFallo(false);
     if (buscar.length < 3) return;
     const control = new AbortController();
     const t = setTimeout(() => {
       setBuscando(true);
       buscarEnInternet(buscar, control.signal)
         .then((r) => { if (!control.signal.aborted) setEnInternet(r); })
-        .catch(() => undefined)
+        .catch(() => { if (!control.signal.aborted) setFallo(true); })
         .finally(() => { if (!control.signal.aborted) setBuscando(false); });
     }, 450);
     return () => { clearTimeout(t); control.abort(); };
@@ -63,18 +75,18 @@ export default function ResultadosLugar({ texto, categoria = null, verRecientes 
 
       {!categoria && enInternet.length > 0 && (
         <>
-          <div className="lista-titulo">En el mapa</div>
+          <div className="lista-titulo">Resultados en Bosconia</div>
           {enInternet.map((r) => (
-            <Fila key={r.nombre + r.lat} icono={<Globe size={18} />} titulo={r.nombre} detalle={r.detalle}
-              alTocar={() => alEscoger({ lat: r.lat, lng: r.lng, nombre: r.nombre, referencia: '' })} />
+            <Fila key={r.prediccion.placeId} icono={<MapPin size={18} />} titulo={ubicando === r.nombre ? 'Ubicando…' : r.nombre} detalle={r.detalle}
+              alTocar={() => void escogerDeGoogle(r)} />
           ))}
         </>
       )}
 
       {buscar.length >= 2 && locales.length === 0 && enInternet.length === 0 && (
-        <div className="lista-vacia">{buscando ? 'Buscando en Bosconia…' : `No encontramos “${buscar}”. Ubíquelo en el mapa:`}</div>
+        <div className="lista-vacia">{buscando ? 'Buscando en Bosconia…' : fallo ? 'No se pudo buscar en este momento (revise la señal). Ubíquelo en el mapa:' : `No encontramos “${buscar}”. Ubíquelo en el mapa:`}</div>
       )}
-      <Fila icono={<MapPin size={18} />} titulo="Fijar en el mapa" detalle="Mueva el mapa hasta el punto exacto" alTocar={alFijarMapa} />
+      <Fila icono={<Navigation size={18} />} titulo="Fijar en el mapa" detalle="Mueva el mapa hasta el punto exacto" alTocar={alFijarMapa} />
     </div>
   );
 }
