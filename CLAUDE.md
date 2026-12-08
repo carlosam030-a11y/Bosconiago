@@ -29,7 +29,8 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
 - usuarios/{uid} = perfil PÚBLICO (perfil.descripcion, perfil.fotos.perfil/vehiculo); usuarios_privado/{uid} = cédula,
   dirección, vencimientos y fotos de documentos (solo dueño y admin; `conDocumentos(u)` los junta). Fotos como data URL
   comprimidas dentro del documento (no se usa Storage todavía).
-- admins/{uid} existe = administrador (se crea a mano en la consola). Reglas en `firestore.rules` (publicadas en consola).
+- admins/{uid} existe = administrador (se crea a mano en la consola). Admin actual: Carlos Aguilar, celular 3217092902,
+  uid pwR4qficISVYmG4KgAAI0AFWhP92 (2026-12-08). Reglas en `firestore.rules` (publicadas en consola).
 - Colecciones: `usuarios` (nombre, telefono, rol pasajero|conductor|admin, creado; conductor: vehiculo{tipo,placa,
   marca,color}, estado_conductor pendiente|aprobado|rechazado|suspendido, saldo, en_linea, motivo_estado),
   `movimientos_saldo` (conductor_id, tipo recarga|comision|ajuste, valor, saldo_despues, fecha, por, nota),
