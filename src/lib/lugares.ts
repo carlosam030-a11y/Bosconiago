@@ -64,7 +64,12 @@ export async function buscarEnInternet(texto: string, senal?: AbortSignal): Prom
   const q = texto.trim();
   if (q.length < 3) return [];
   const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&bbox=${cajaBosconia()}&limit=8&lat=${BOSCONIA.lat}&lon=${BOSCONIA.lng}`;
-  const r = await fetch(url, { signal: senal });
+  // Si el servicio no responde en 6 segundos, se deja de esperar.
+  const limite = new AbortController();
+  const reloj = setTimeout(() => limite.abort(), 6000);
+  senal?.addEventListener('abort', () => limite.abort());
+  let r: Response;
+  try { r = await fetch(url, { signal: limite.signal }); } finally { clearTimeout(reloj); }
   if (!r.ok) return [];
   const datos = (await r.json()) as { features?: { geometry: { coordinates: [number, number] }; properties: Record<string, string | undefined> }[] };
   const vistos = new Set<string>();

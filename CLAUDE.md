@@ -33,8 +33,8 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
 
 ## Diseño (Carlos 2026-12-08: no le gustó el verde)
 - Estilo de app de viajes profesional tipo Uber/inDrive: negro tinta #111214 + amarillo taxi #ffc21a, fondos claros,
-  letra Plus Jakarta Sans, mapa grande con "hoja" blanca que sube desde abajo. Fondo de calles CARTO Voyager (OSM).
-  OJO: CARTO es gratis para uso no comercial; al lanzar con cobro, pasar a un proveedor con llave (MapTiler/Stadia).
+  letra Plus Jakarta Sans, mapa grande con "hoja" blanca que sube desde abajo. Fondo de calles OpenStreetMap con filtro suave.
+  CARTO quedó en blanco (pide llave). Al lanzar, pasar a un proveedor con llave (MapTiler) o vector OpenFreeMap.
 - Pin de recogida = círculo negro; destino = pin amarillo con cuadro negro; ruta = línea negra curva.
 
 ## Pantallas

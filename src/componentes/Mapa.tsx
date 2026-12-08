@@ -1,4 +1,4 @@
-// Mapa de Bosconia. Fondo de calles de CARTO "Voyager" (basado en OpenStreetMap): limpio y fácil de leer, como en las apps grandes.
+// Mapa de Bosconia. Fondo de calles de OpenStreetMap con colores suavizados (CSS .capa-calles) para que se vea limpio.
 // Pines dibujados en el código (no imágenes de internet): punto de recogida negro y destino amarillo.
 // Modo "fijar": el pin queda quieto en el centro y la persona mueve el mapa debajo, como en Uber.
 import { useEffect, useRef, useState } from 'react';
@@ -53,9 +53,10 @@ export default function Mapa({ origen, destino, alTocar, fijar, alMover, centro,
     });
     m.attributionControl.setPrefix(false);
     let errores = 0;
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19, subdomains: 'abcd',
-      attribution: '© OpenStreetMap © CARTO',
+    // OpenStreetMap (gratis, sin llave). CARTO empezó a pedir llave y dejó el mapa en blanco (2026-12-08).
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19, className: 'capa-calles',
+      attribution: '© OpenStreetMap',
     }).on('tileerror', () => { errores += 1; if (errores > 3) setSinFondo(true); })
       .on('tileload', () => setSinFondo(false))
       .addTo(m);

@@ -134,7 +134,7 @@ export default function BuscadorLugar({ campoInicial, origen, destino, gps, alLi
 
         {buscandoTexto.trim().length >= 2 && locales.length === 0 && enInternet.length === 0 && (
           <div className="lista-vacia">
-            {buscando ? 'Buscando…' : <>No encontramos “{buscandoTexto}”. Toque <strong>Fijar en el mapa</strong> y ubique el punto; luego escriba la dirección o una referencia para el conductor.</>}
+            {buscando ? 'Buscando…' : <>“{buscandoTexto}” todavía no está en la lista de lugares de Bosconia. Toque <strong>Fijar en el mapa</strong>, mueva el mapa hasta el sitio y escriba el nombre o la dirección para el conductor.</>}
           </div>
         )}
         {!buscandoTexto && lugares.length === 0 && (
