@@ -36,6 +36,21 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
   `movimientos_saldo` (conductor_id, tipo recarga|comision|ajuste, valor, saldo_despues, fecha, por, nota),
   `config/general` (comision_fija, por defecto 1000).
 
+## Recargas con comprobante de Nequi (Carlos 2026-12-08)
+- El conductor consigna al Nequi de la ESPOSA de Carlos (config/general.nequi {numero, titular, qr}), sube la captura
+  (`Recargar.tsx`, colección `recargas`, estado "revisando"). La Cloud Function `revisarRecarga` (functions/index.js,
+  us-central1, Firestore trigger) lee la foto con Gemini en Vertex AI (modelo config.modelo_ia, por defecto
+  gemini-3.8-flash; gemini-2.5 se retiró en oct-2026) y valida: es Nequi, exitoso, no editado, destino = Nequi
+  configurado (últimos 4 dígitos o nombre), valor = el declarado, de las últimas 24 h, referencia no usada
+  (`recargas_referencias/{ref}`), topes config.recarga_auto (activa, max_por_recarga 50.000, max_por_dia 100.000).
+  Si cuadra: carga el saldo (transacción + movimientos_saldo). Si no: "manual" (admin decide) o "rechazada".
+- Admin, pestaña Recargas (`AdminRecargas.tsx`): día por día (Colombia UTC-5), total recargado, "sin verificar en
+  Nequi", por aprobar; cada recarga con foto, lectura, "Llegó al Nequi" (verificada), Aprobar y cargar / Rechazar /
+  Recarga falsa (quita el saldo, puede quedar negativo, y suspende al conductor). La esposa revisa una vez al día.
+- Conductor: saldo en rojo si no alcanza una comisión, aviso si le quedan < 3 carreras, botón Recargar, "Mis recargas".
+- Desplegar funciones y reglas desde el PC de Carlos: `firebase deploy --only functions,firestore:rules`
+  (requiere API de Vertex AI habilitada en el proyecto bosconiago).
+
 ## Diseño (Carlos 2026-12-08: no le gustó el verde)
 - Estilo de app de viajes profesional tipo Uber/inDrive: negro tinta #111214 + amarillo taxi #ffc21a, fondos claros,
   letra Plus Jakarta Sans, mapa grande con "hoja" blanca que sube desde abajo.

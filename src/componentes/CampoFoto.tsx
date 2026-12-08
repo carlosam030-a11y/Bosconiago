@@ -9,10 +9,12 @@ interface Props {
   obligatoria?: boolean;
   redonda?: boolean;
   camara?: 'user' | 'environment'; // abrir directo la cámara de adelante (selfie) o la de atrás
+  ladoMax?: number; // comprobantes: más grande para que se lea el texto
+  calidad?: number;
 }
 
 // Recuadro para tomar o escoger una foto. Se comprime antes de guardarla.
-export default function CampoFoto({ etiqueta, valor, alCambiar, obligatoria, redonda, camara }: Props) {
+export default function CampoFoto({ etiqueta, valor, alCambiar, obligatoria, redonda, camara, ladoMax, calidad }: Props) {
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState('');
 
@@ -22,7 +24,7 @@ export default function CampoFoto({ etiqueta, valor, alCambiar, obligatoria, red
     if (!f) return;
     setCargando(true);
     setError('');
-    try { alCambiar(await comprimirFoto(f)); } catch (err) { setError((err as Error).message); } finally { setCargando(false); }
+    try { alCambiar(await comprimirFoto(f, ladoMax, calidad)); } catch (err) { setError((err as Error).message); } finally { setCargando(false); }
   }
 
   return (

@@ -43,6 +43,23 @@ service cloud.firestore {
       allow write: if esAdmin();
     }
 
+    // Recargas con comprobante: el conductor sube la suya; la revisa la función revisarRecarga (lectura con IA)
+    // y el administrador. Solo el administrador cambia el estado.
+    match /recargas/{id} {
+      allow read: if esAdmin() || (conSesion() && resource.data.conductor_id == request.auth.uid);
+      allow create: if conSesion() && request.resource.data.conductor_id == request.auth.uid
+        && request.resource.data.estado == 'revisando'
+        && request.resource.data.valor_declarado is number
+        && request.resource.data.valor_declarado >= 1000 && request.resource.data.valor_declarado <= 1000000;
+      allow update, delete: if esAdmin();
+    }
+
+    // Números de referencia ya usados (para que nadie suba el mismo comprobante dos veces).
+    match /recargas_referencias/{ref} {
+      allow read, create: if esAdmin();
+      allow update, delete: if false;
+    }
+
     match /config/{id} {
       allow read: if conSesion();
       allow write: if esAdmin();

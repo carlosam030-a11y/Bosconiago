@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Wallet, Clock, Radio, XCircle } from 'lucide-react';
+import { Wallet, Clock, Radio, XCircle, Plus } from 'lucide-react';
 import { cambiarEnLinea, leerConfig, movimientosDe, pesos } from '../lib/datos';
 import { useDatos, useSesion } from '../lib/sesion';
 import PerfilConductor from '../componentes/PerfilConductor';
+import { MisRecargas, VentanaRecargar } from '../componentes/Recargar';
 import { Aviso, Pantalla } from '../componentes/Comunes';
 
 export default function ConductorInicio() {
@@ -10,12 +11,15 @@ export default function ConductorInicio() {
   const config = useDatos(leerConfig);
   const movimientos = useDatos(() => movimientosDe(usuario?.id ?? ''), [usuario?.id]);
   const [error, setError] = useState('');
+  const [recargar, setRecargar] = useState(false);
 
   if (!usuario) return null;
   const estado = usuario.estado_conductor ?? 'pendiente';
   const saldo = usuario.saldo ?? 0;
   const comision = config?.comision_fija ?? 0;
   const carrerasQueAlcanza = comision > 0 ? Math.floor(saldo / comision) : 0;
+  const sinSaldo = saldo < comision;
+  const pocoSaldo = carrerasQueAlcanza < 3;
 
   async function alternar() {
     setError('');
@@ -47,23 +51,28 @@ export default function ConductorInicio() {
 
       {estado === 'aprobado' && (
         <>
-          <section className="tarjeta saldo">
+          <section className={`tarjeta saldo ${sinSaldo ? 'saldo-vacio' : ''}`}>
             <div className="saldo-titulo"><Wallet size={18} /> Saldo</div>
             <div className="saldo-valor">{pesos(saldo)}</div>
-            <div className="saldo-detalle">Comisión por carrera: {pesos(comision)} · le alcanza para {carrerasQueAlcanza} {carrerasQueAlcanza === 1 ? 'carrera' : 'carreras'}</div>
+            <div className="saldo-detalle">
+              {sinSaldo ? 'Saldo insuficiente: recargue para recibir viajes' : `Comisión por carrera: ${pesos(comision)} · le alcanza para ${carrerasQueAlcanza} ${carrerasQueAlcanza === 1 ? 'carrera' : 'carreras'}`}
+            </div>
+            <button className="boton boton-acento" onClick={() => setRecargar(true)}><Plus size={18} /> Recargar saldo</button>
           </section>
+          {!sinSaldo && pocoSaldo && <Aviso tipo="alerta">Le quedan {carrerasQueAlcanza} {carrerasQueAlcanza === 1 ? 'carrera' : 'carreras'}. Recargue pronto para no quedarse sin viajes.</Aviso>}
 
           <button className={`interruptor ${usuario.en_linea ? 'encendido' : ''}`} onClick={alternar}>
             <Radio size={22} />
             <span>{usuario.en_linea ? 'Conectado: recibiendo viajes' : 'Desconectado: toque para conectarse'}</span>
           </button>
           {error && <Aviso tipo="error">{error}</Aviso>}
-          {saldo < comision && <Aviso tipo="alerta">Su saldo no alcanza para una carrera. Recargue con el administrador.</Aviso>}
 
           <div className="subtitulo">Solicitudes cercanas</div>
           <section className="tarjeta vacio">
             {usuario.en_linea ? 'Esperando solicitudes… (las solicitudes llegan en el próximo paso)' : 'Conéctese para ver las solicitudes de viaje.'}
           </section>
+
+          <MisRecargas conductorId={usuario.id} />
 
           {movimientos && movimientos.length > 0 && (
             <>
@@ -83,6 +92,7 @@ export default function ConductorInicio() {
           )}
         </>
       )}
+      {recargar && <VentanaRecargar conductor={usuario} alCerrar={() => setRecargar(false)} />}
     </Pantalla>
   );
 }

@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { Users, Bike, Settings, Check, X, Plus, Phone, IdCard, MapPinned } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Users, Bike, Settings, Check, X, Plus, Phone, IdCard, MapPinned, Wallet } from 'lucide-react';
 import {
-  cambiarEstadoConductor, conDocumentos, guardarConfig, leerConfig, listarUsuarios, NOMBRE_VEHICULO, pesos, recargarSaldo,
+  cambiarEstadoConductor, conDocumentos, escucharRecargasPendientes, guardarConfig, RECARGA_AUTO_INICIAL, leerConfig, listarUsuarios, NOMBRE_VEHICULO, pesos, recargarSaldo,
   type Config, type EstadoConductor, type Tarifa, type TipoVehiculo, type Usuario,
 } from '../lib/datos';
 import { useDatos, useSesion } from '../lib/sesion';
@@ -9,8 +9,10 @@ import { IconoVehiculo } from '../componentes/Iconos';
 import { Aviso, Pantalla, Ventana } from '../componentes/Comunes';
 import PerfilConductor from '../componentes/PerfilConductor';
 import AdminLugares from './AdminLugares';
+import AdminRecargas from './AdminRecargas';
+import CampoFoto from '../componentes/CampoFoto';
 
-type Pestana = 'conductores' | 'pasajeros' | 'lugares' | 'ajustes';
+type Pestana = 'conductores' | 'recargas' | 'pasajeros' | 'lugares' | 'ajustes';
 type Filtro = 'pendiente' | 'aprobado' | 'otros';
 
 const NOMBRE_ESTADO: Record<EstadoConductor, string> = {
@@ -24,6 +26,8 @@ export default function AdminInicio() {
   const pasajeros = usuarios.filter((u) => u.rol === 'pasajero');
   const pendientes = conductores.filter((c) => c.estado_conductor === 'pendiente').length;
   const enLinea = conductores.filter((c) => c.en_linea).length;
+  const [porAprobar, setPorAprobar] = useState(0);
+  useEffect(() => escucharRecargasPendientes((l) => setPorAprobar(l.filter((r) => r.estado === 'manual').length)), []);
 
   return (
     <Pantalla>
@@ -35,14 +39,16 @@ export default function AdminInicio() {
         <div className="indicador"><strong>{pasajeros.length}</strong><span>Pasajeros</span></div>
       </div>
 
-      <nav className="pestanas">
+      <nav className="pestanas cinco">
         <button className={pestana === 'conductores' ? 'activo' : ''} onClick={() => setPestana('conductores')}><Bike size={18} /> Conductores</button>
+        <button className={pestana === 'recargas' ? 'activo' : ''} onClick={() => setPestana('recargas')}><Wallet size={18} /> <span>Recargas{porAprobar > 0 && <span className="contador">{porAprobar}</span>}</span></button>
         <button className={pestana === 'pasajeros' ? 'activo' : ''} onClick={() => setPestana('pasajeros')}><Users size={18} /> Pasajeros</button>
         <button className={pestana === 'lugares' ? 'activo' : ''} onClick={() => setPestana('lugares')}><MapPinned size={18} /> Lugares</button>
         <button className={pestana === 'ajustes' ? 'activo' : ''} onClick={() => setPestana('ajustes')}><Settings size={18} /> Ajustes</button>
       </nav>
 
       {pestana === 'conductores' && <Conductores lista={conductores} />}
+      {pestana === 'recargas' && <AdminRecargas />}
       {pestana === 'pasajeros' && <Pasajeros lista={pasajeros} />}
       {pestana === 'lugares' && <AdminLugares />}
       {pestana === 'ajustes' && <Ajustes />}
@@ -209,6 +215,12 @@ function Ajustes() {
   const c = borrador ?? config;
 
   const numero = (t: string) => Number(t.replace(/\D/g, '') || 0);
+  const ra = { ...RECARGA_AUTO_INICIAL, ...(c.recarga_auto ?? {}) };
+  const cambiarNequi = (x: Partial<NonNullable<Config['nequi']>>) => {
+    setBorrador({ ...c, nequi: { numero: '', titular: '', ...(c.nequi ?? {}), ...x } });
+    setMensaje(null);
+  };
+  const cambiarAuto = (x: Partial<typeof ra>) => { setBorrador({ ...c, recarga_auto: { ...ra, ...x } }); setMensaje(null); };
   const cambiarTarifa = (tipo: TipoVehiculo, campo: keyof Tarifa, valor: string) => {
     setBorrador({ ...c, tarifas: { ...c.tarifas, [tipo]: { ...c.tarifas[tipo], [campo]: numero(valor) } } });
     setMensaje(null);
@@ -230,6 +242,35 @@ function Ajustes() {
             onChange={(e) => { setBorrador({ ...c, comision_fija: numero(e.target.value) }); setMensaje(null); }} />
         </label>
         <p className="apagado">Se descuenta del saldo del conductor en cada carrera terminada. Un conductor con saldo menor a la comisión no puede conectarse.</p>
+      </section>
+
+      <div className="subtitulo">Cuenta para recargas (Nequi)</div>
+      <section className="tarjeta formulario">
+        <div className="fila-2">
+          <label className="campo"><span>Número de Nequi</span>
+            <input inputMode="numeric" value={c.nequi?.numero ?? ''} onChange={(e) => cambiarNequi({ numero: e.target.value.replace(/\D/g, '').slice(0, 10) })} placeholder="300 123 4567" />
+          </label>
+          <label className="campo"><span>Nombre como sale en Nequi</span>
+            <input value={c.nequi?.titular ?? ''} onChange={(e) => cambiarNequi({ titular: e.target.value })} />
+          </label>
+        </div>
+        <div className="fotos-grid">
+          <CampoFoto etiqueta="Código QR de Nequi (opcional)" ladoMax={700} calidad={0.9} valor={c.nequi?.qr} alCambiar={(qr) => cambiarNequi({ qr })} />
+          <p className="apagado" style={{ fontSize: '.85rem' }}>El QR se saca en la app de Nequi: “Recibir plata” → “Código QR” → captura. El conductor lo ve al recargar.</p>
+        </div>
+        <label className="verificado">
+          <input type="checkbox" checked={ra.activa} onChange={(e) => cambiarAuto({ activa: e.target.checked })} />
+          Recarga automática: la app lee el comprobante y carga el saldo sola
+        </label>
+        <div className="fila-2">
+          <label className="campo"><span>Máximo automático por recarga</span>
+            <input inputMode="numeric" value={ra.max_por_recarga.toLocaleString('es-CO')} onChange={(e) => cambiarAuto({ max_por_recarga: numero(e.target.value) })} />
+          </label>
+          <label className="campo"><span>Máximo automático por día (cada conductor)</span>
+            <input inputMode="numeric" value={ra.max_por_dia.toLocaleString('es-CO')} onChange={(e) => cambiarAuto({ max_por_dia: numero(e.target.value) })} />
+          </label>
+        </div>
+        <small className="apagado">Lo que pase de estos valores, o lo que la app no pueda confirmar, le llega a usted en Recargas → Por aprobar.</small>
       </section>
 
       <div className="subtitulo">Tarifas para el precio sugerido</div>

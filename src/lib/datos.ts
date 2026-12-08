@@ -74,6 +74,48 @@ export interface Tarifa {
 export interface Config {
   comision_fija: number; // pesos que se descuentan al conductor por cada carrera
   tarifas: Record<TipoVehiculo, Tarifa>;
+  // Cuenta donde los conductores consignan las recargas (Nequi de la esposa de Carlos).
+  nequi?: { numero: string; titular: string; qr?: string };
+  // Recarga automática con lectura del comprobante (Cloud Function revisarRecarga + Gemini).
+  recarga_auto?: { activa: boolean; max_por_recarga: number; max_por_dia: number };
+  modelo_ia?: string; // modelo de Gemini que lee los comprobantes (por defecto gemini-3.8-flash)
+}
+
+export const RECARGA_AUTO_INICIAL = { activa: true, max_por_recarga: 50000, max_por_dia: 100000 };
+
+export type EstadoRecarga = 'revisando' | 'aprobada' | 'manual' | 'rechazada' | 'falsa';
+
+// Lo que la IA leyó del comprobante.
+export interface LecturaComprobante {
+  es_comprobante_nequi?: boolean;
+  exitoso?: boolean;
+  valor?: number;
+  fecha?: string; // AAAA-MM-DD
+  hora?: string; // HH:MM
+  referencia?: string;
+  destino_nombre?: string;
+  destino_numero?: string;
+  parece_editado?: boolean;
+  observaciones?: string;
+}
+
+// Colección `recargas`: cada comprobante que sube un conductor. Es la trazabilidad que revisa el administrador.
+export interface Recarga {
+  id: string;
+  conductor_id: string;
+  conductor_nombre: string;
+  conductor_telefono: string;
+  placa?: string;
+  valor_declarado: number;
+  comprobante: string; // foto (data URL)
+  estado: EstadoRecarga;
+  motivo?: string;
+  lectura?: LecturaComprobante;
+  valor_acreditado?: number;
+  aprobada_por?: string; // 'automatico' o nombre del administrador
+  verificada?: boolean; // el administrador confirmó que la plata sí llegó al Nequi
+  verificada_por?: string;
+  creado: number;
 }
 
 export const TARIFAS_INICIALES: Record<TipoVehiculo, Tarifa> = {
@@ -170,7 +212,7 @@ interface Vivo {
   usuarios: Usuario[]; // solo administrador
   viajeActivo: Viaje | null;
 }
-const CONFIG_INICIAL: Config = { comision_fija: 1000, tarifas: TARIFAS_INICIALES };
+const CONFIG_INICIAL: Config = { comision_fija: 1000, tarifas: TARIFAS_INICIALES, recarga_auto: RECARGA_AUTO_INICIAL };
 const vivo: Vivo = { user: undefined, usuario: undefined, esAdmin: false, config: CONFIG_INICIAL, lugares: [], usuarios: [], viajeActivo: null };
 const oyentes = new Set<() => void>();
 let quitarEscuchas: Unsubscribe[] = [];
@@ -210,7 +252,7 @@ onAuthStateChanged(auth, async (user) => {
   }, () => { vivo.usuario = null; marcarListo(); avisar(); }));
   quitarEscuchas.push(onSnapshot(doc(db, 'config', 'general'), (s) => {
     const c = (s.data() ?? {}) as Partial<Config>;
-    vivo.config = { ...CONFIG_INICIAL, ...c, tarifas: { ...TARIFAS_INICIALES, ...(c.tarifas ?? {}) } };
+    vivo.config = { ...CONFIG_INICIAL, ...c, tarifas: { ...TARIFAS_INICIALES, ...(c.tarifas ?? {}) }, recarga_auto: { ...RECARGA_AUTO_INICIAL, ...(c.recarga_auto ?? {}) } };
     avisar();
   }, () => undefined));
   quitarEscuchas.push(onSnapshot(collection(db, 'lugares'), (s) => {
@@ -371,7 +413,7 @@ export async function guardarConfig(c: Config) {
   for (const [tipo, t] of Object.entries(c.tarifas) as [TipoVehiculo, Tarifa][]) {
     if ([t.base, t.por_km, t.minima].some((v) => !Number.isFinite(v) || v < 0)) throw new Error(`Revise la tarifa de ${NOMBRE_VEHICULO[tipo]}.`);
   }
-  try { await setDoc(doc(db, 'config', 'general'), { ...c, actualizado: serverTimestamp() }); } catch (e) { throw mensajeError(e); }
+  try { await setDoc(doc(db, 'config', 'general'), { ...limpiar(c), actualizado: serverTimestamp() }); } catch (e) { throw mensajeError(e); }
 }
 
 // ---------- Acciones del conductor ----------
@@ -426,6 +468,93 @@ export async function cambiarOferta(viajeId: string, precio: number) {
 
 export async function cancelarViaje(viajeId: string, por: 'pasajero' | 'conductor' | 'admin') {
   try { await updateDoc(doc(db, 'viajes', viajeId), { estado: 'cancelado', cancelado_por: por }); } catch (e) { throw mensajeError(e); }
+}
+
+// ---------- Recargas con comprobante ----------
+
+export async function solicitarRecarga(conductor: Usuario, valor: number, comprobante: string): Promise<void> {
+  if (!Number.isFinite(valor) || valor < 1000) throw new Error('Escriba el valor que consignó.');
+  if (!comprobante) throw new Error('Suba la foto del comprobante.');
+  try {
+    await addDoc(collection(db, 'recargas'), limpiar({
+      conductor_id: conductor.id, conductor_nombre: conductor.nombre, conductor_telefono: conductor.telefono,
+      placa: conductor.vehiculo?.placa, valor_declarado: Math.round(valor), comprobante, estado: 'revisando', creado: Date.now(),
+    }));
+  } catch (e) { throw mensajeError(e); }
+}
+
+// Recargas del conductor (en vivo).
+export function escucharMisRecargas(conductorId: string, f: (r: Recarga[]) => void): () => void {
+  return onSnapshot(query(collection(db, 'recargas'), where('conductor_id', '==', conductorId)),
+    (s) => f(s.docs.map((d) => conId<Recarga>(d)).sort((a, b) => b.creado - a.creado)), () => f([]));
+}
+
+// Recargas de un día (administrador, en vivo). inicio/fin en milisegundos.
+export function escucharRecargasEntre(inicio: number, fin: number, f: (r: Recarga[]) => void): () => void {
+  return onSnapshot(query(collection(db, 'recargas'), where('creado', '>=', inicio), where('creado', '<', fin)),
+    (s) => f(s.docs.map((d) => conId<Recarga>(d)).sort((a, b) => b.creado - a.creado)), () => f([]));
+}
+
+export function escucharRecargasPendientes(f: (r: Recarga[]) => void): () => void {
+  return onSnapshot(query(collection(db, 'recargas'), where('estado', 'in', ['manual', 'revisando'])),
+    (s) => f(s.docs.map((d) => conId<Recarga>(d)).sort((a, b) => b.creado - a.creado)), () => f([]));
+}
+
+// El administrador aprueba a mano una recarga que la lectura automática no pudo aprobar.
+export async function aprobarRecarga(r: Recarga, valor: number, admin: string) {
+  if (!Number.isFinite(valor) || valor <= 0) throw new Error('Escriba el valor a cargar.');
+  try {
+    await runTransaction(db, async (t) => {
+      const refR = doc(db, 'recargas', r.id);
+      const sr = await t.get(refR);
+      if (!sr.exists() || !['manual', 'revisando', 'rechazada'].includes(sr.data().estado)) throw new Error('Esta recarga ya fue procesada.');
+      const refU = doc(db, 'usuarios', r.conductor_id);
+      const su = await t.get(refU);
+      if (!su.exists()) throw new Error('Conductor no encontrado.');
+      const referencia = (r.lectura?.referencia ?? '').replace(/\s/g, '');
+      if (referencia) {
+        const refRef = doc(db, 'recargas_referencias', referencia);
+        if ((await t.get(refRef)).exists()) throw new Error('Ese número de referencia ya se usó en otra recarga.');
+        t.set(refRef, { recarga_id: r.id, conductor_id: r.conductor_id, fecha: Date.now() });
+      }
+      const saldo = (Number(su.data().saldo) || 0) + valor;
+      t.update(refU, { saldo });
+      t.set(doc(collection(db, 'movimientos_saldo')), {
+        conductor_id: r.conductor_id, tipo: 'recarga', valor, saldo_despues: saldo, fecha: Date.now(), por: admin,
+        nota: 'Comprobante aprobado a mano', recarga_id: r.id,
+      });
+      t.update(refR, { estado: 'aprobada', valor_acreditado: valor, aprobada_por: admin, motivo: '' });
+    });
+  } catch (e) { throw mensajeError(e); }
+}
+
+export async function rechazarRecarga(r: Recarga, motivo: string) {
+  try { await updateDoc(doc(db, 'recargas', r.id), { estado: 'rechazada', motivo }); } catch (e) { throw mensajeError(e); }
+}
+
+export async function verificarRecarga(r: Recarga, verificada: boolean, admin: string) {
+  try { await updateDoc(doc(db, 'recargas', r.id), { verificada, verificada_por: verificada ? admin : '' }); } catch (e) { throw mensajeError(e); }
+}
+
+// La plata nunca llegó: se quita el saldo y se suspende al conductor.
+export async function marcarRecargaFalsa(r: Recarga, admin: string) {
+  try {
+    await runTransaction(db, async (t) => {
+      const refR = doc(db, 'recargas', r.id);
+      const sr = await t.get(refR);
+      if (!sr.exists() || sr.data().estado !== 'aprobada') throw new Error('Solo se puede marcar como falsa una recarga aprobada.');
+      const valor = Number(sr.data().valor_acreditado) || r.valor_declarado;
+      const refU = doc(db, 'usuarios', r.conductor_id);
+      const su = await t.get(refU);
+      const saldo = (Number(su.data()?.saldo) || 0) - valor; // puede quedar negativo: debe esa plata
+      t.update(refU, { saldo, en_linea: false, estado_conductor: 'suspendido', motivo_estado: 'Recarga con comprobante falso' });
+      t.set(doc(collection(db, 'movimientos_saldo')), {
+        conductor_id: r.conductor_id, tipo: 'ajuste', valor: -valor, saldo_despues: saldo, fecha: Date.now(), por: admin,
+        nota: 'Recarga falsa: se descuenta', recarga_id: r.id,
+      });
+      t.update(refR, { estado: 'falsa', verificada: false, motivo: 'La plata no llegó al Nequi' });
+    });
+  } catch (e) { throw mensajeError(e); }
 }
 
 // ---------- Lugares de Bosconia ----------
