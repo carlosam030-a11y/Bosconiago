@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Phone, Lock } from 'lucide-react';
+import { Phone, Lock, MapPin } from 'lucide-react';
 import { ADMIN_PRUEBA, ingresar } from '../lib/datos';
 import { useSesion } from '../lib/sesion';
 import { Logo } from '../componentes/Iconos';
@@ -30,11 +30,18 @@ export default function Ingreso() {
   return (
     <div className="login">
       <div className="login-marca">
+        <svg className="login-ruta" viewBox="0 0 230 150" fill="none" aria-hidden>
+          <path d="M14 132 C 70 120, 60 60, 120 64 S 190 30, 206 18" stroke="#ffc21a" strokeWidth="4" strokeLinecap="round" strokeDasharray="2 10" />
+          <circle cx="14" cy="132" r="9" fill="#111214" stroke="#fff" strokeWidth="3" />
+          <circle cx="14" cy="132" r="3.5" fill="#fff" />
+          <path d="M206 2c-9 0-16 7-16 15.6 0 11.4 16 25.4 16 25.4s16-14 16-25.4C222 9 215 2 206 2z" fill="#ffc21a" stroke="#111214" strokeWidth="2" />
+          <rect x="201" y="12" width="10" height="10" rx="1.5" fill="#111214" />
+        </svg>
         <div className="login-marca-contenido">
-          <div className="logo-grande"><Logo tamano={56} /></div>
-          <h1 className="login-titulo">BosconiaGo</h1>
+          <div className="logo-grande"><Logo tamano={58} /></div>
+          <h1 className="login-titulo">Bosconia<span>Go</span></h1>
           <p className="login-lema">Moto, motocarro o carro. Usted pone el precio y el conductor le responde.</p>
-          <div className="login-lugar">Bosconia, Cesar</div>
+          <div className="login-lugar"><MapPin size={15} /> Bosconia, Cesar</div>
         </div>
       </div>
 

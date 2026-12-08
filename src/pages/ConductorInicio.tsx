@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Wallet, Clock, Radio, XCircle } from 'lucide-react';
-import { cambiarEnLinea, leerConfig, movimientosDe, NOMBRE_VEHICULO, pesos } from '../lib/datos';
+import { cambiarEnLinea, leerConfig, movimientosDe, pesos } from '../lib/datos';
 import { useDatos, useSesion } from '../lib/sesion';
-import { IconoVehiculo } from '../componentes/Iconos';
+import PerfilConductor from '../componentes/PerfilConductor';
 import { Aviso, Pantalla } from '../componentes/Comunes';
 
 export default function ConductorInicio() {
@@ -12,7 +12,6 @@ export default function ConductorInicio() {
   const [error, setError] = useState('');
 
   if (!usuario) return null;
-  const v = usuario.vehiculo;
   const estado = usuario.estado_conductor ?? 'pendiente';
   const saldo = usuario.saldo ?? 0;
   const comision = config?.comision_fija ?? 0;
@@ -27,21 +26,13 @@ export default function ConductorInicio() {
     <Pantalla>
       <h1 className="saludo">Hola, {usuario.nombre.split(' ')[0]}</h1>
 
-      {v && (
-        <section className="tarjeta tarjeta-vehiculo">
-          <span className="opcion-icono"><IconoVehiculo tipo={v.tipo} tamano={34} /></span>
-          <div className="opcion-texto">
-            <strong>{NOMBRE_VEHICULO[v.tipo]} · {v.placa}</strong>
-            <small>{v.marca} · {v.color}</small>
-          </div>
-        </section>
-      )}
+      <section className="tarjeta"><PerfilConductor conductor={usuario} /></section>
 
       {estado === 'pendiente' && (
         <section className="tarjeta estado-cuenta">
           <Clock size={36} className="color-amarillo" />
           <h2>Su cuenta está en revisión</h2>
-          <p>El administrador revisa sus datos y su vehículo. Cuando la apruebe y le cargue saldo podrá conectarse para recibir viajes.</p>
+          <p>El administrador revisa sus documentos, sus fotos y su vehículo. Cuando la apruebe y le cargue saldo podrá conectarse para recibir viajes.</p>
         </section>
       )}
 

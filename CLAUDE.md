@@ -31,12 +31,27 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
   `config/general` (comision_fija, por defecto 1000).
 - Ingreso con celular (10 dígitos) + clave de 4 números. Administrador de prueba: 3000000000 / 1234.
 
+## Diseño (Carlos 2026-12-08: no le gustó el verde)
+- Estilo de app de viajes profesional tipo Uber/inDrive: negro tinta #111214 + amarillo taxi #ffc21a, fondos claros,
+  letra Plus Jakarta Sans, mapa grande con "hoja" blanca que sube desde abajo. Fondo de calles CARTO Voyager (OSM).
+  OJO: CARTO es gratis para uso no comercial; al lanzar con cobro, pasar a un proveedor con llave (MapTiler/Stadia).
+- Pin de recogida = círculo negro; destino = pin amarillo con cuadro negro; ruta = línea negra curva.
+
 ## Pantallas
 - Ingreso y Registro (pasajero o conductor; el conductor registra su vehículo y queda "en revisión").
-- Pasajero (`PasajeroInicio.tsx`): mapa (`Mapa.tsx`, Leaflet + OpenStreetMap, pines dibujados, sin imágenes de internet),
-  A = dónde lo recogen (GPS "Mi ubicación" o tocar el mapa), B = a dónde va, referencia escrita en cada punto,
-  vehículo, oferta de precio con −/+ de $500 (parte del sugerido, nunca menos de la mínima), pago en efectivo.
-  Al pedir crea el viaje (estado "buscando") y pasa a la pantalla de espera: subir/bajar oferta o cancelar.
+- Registro de conductor en 4 pasos (Carlos 2026-12-08): 1) nombre, celular, cédula, dirección donde vive, clave;
+  2) vehículo (tipo, placa, modelo, marca, color) + foto del vehículo y de la placa; 3) foto suya (de frente),
+  cédula frente (obligatorias), cédula atrás y licencia (opcionales); 4) "Sobre mí" (descripción corta con atajos) y
+  vista previa de cómo lo verá el pasajero. Fotos comprimidas (`src/lib/fotos.ts`); `PerfilConductor.tsx` muestra el
+  perfil (pasajero: foto, nombre, vehículo, placa, descripción, foto del vehículo; admin `completo`: + documentos).
+- Pasajero (`PasajeroInicio.tsx`), como Uber/inDrive: inicio con mapa y "¿A dónde vas?" + atajos (recientes y lugares);
+  buscador a pantalla completa (`BuscadorLugar.tsx`): escribir sitio o dirección, filtrar por categoría, "Mi ubicación
+  actual", recientes, lugares del administrador y resultados de Photon (OSM) dentro de Bosconia; "Fijar en el mapa"
+  (pin fijo en el centro, se mueve el mapa, nombre/dirección y referencia opcionales); confirmar: vehículos con precio
+  sugerido, oferta −/+ $500 (nunca menos de la mínima), referencia y comentario para el conductor; espera.
+- Lugares (`lugares` + pestaña Lugares del admin, `AdminLugares.tsx`): nombre, categoría (mercado, salud, plaza,
+  transporte, colegios, iglesias, oficinas públicas, comercio, barrios, otros), dirección y punto en el mapa.
+  Sugeridos para ubicar: mercado, el cruce, plaza, hospital, terminal, iglesia, alcaldía, policía, registraduría, bomba.
 - Zona de servicio (`src/lib/geo.ts`): círculo de 6 km alrededor del centro de Bosconia (9.9711, -73.8882); fuera no se
   puede marcar. Distancia = línea recta × 1,3 (no hay servicio de rutas). Precio sugerido = arranque + por_km × km,
   redondeado a $500, mínimo la tarifa mínima. Tarifas por vehículo en Ajustes del administrador (config.tarifas).

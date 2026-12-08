@@ -1,116 +1,191 @@
+// Registro. Pasajero: una sola pantalla. Conductor: 4 pasos, como en inDrive/Uber:
+// 1) sus datos, 2) su vehículo con fotos, 3) documentos y foto suya, 4) su perfil (cómo lo verá el pasajero).
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, User, Phone, Lock } from 'lucide-react';
-import { registrar, NOMBRE_VEHICULO, type TipoVehiculo } from '../lib/datos';
+import { ArrowLeft, Lock, Phone, User, IdCard, House } from 'lucide-react';
+import { registrar, NOMBRE_VEHICULO, type FotosConductor, type TipoVehiculo, type Usuario } from '../lib/datos';
 import { useSesion } from '../lib/sesion';
 import { IconoVehiculo } from '../componentes/Iconos';
 import { Aviso } from '../componentes/Comunes';
+import CampoFoto from '../componentes/CampoFoto';
+import PerfilConductor from '../componentes/PerfilConductor';
 
 const TIPOS: TipoVehiculo[] = ['moto', 'motocarro', 'carro'];
+const EJEMPLOS = ['Padre de familia', 'Cristiano', 'Responsable y puntual', 'Conozco todo Bosconia', 'Manejo con cuidado', 'Más de 5 años conduciendo'];
 
 export default function Registro() {
   const { refrescar } = useSesion();
   const ir = useNavigate();
   const [rol, setRol] = useState<'pasajero' | 'conductor'>('pasajero');
-  const [nombre, setNombre] = useState('');
-  const [telefono, setTelefono] = useState('');
-  const [pin, setPin] = useState('');
-  const [pin2, setPin2] = useState('');
+  const [paso, setPaso] = useState(1);
+  const [d, setD] = useState({ nombre: '', telefono: '', pin: '', pin2: '', cedula: '', direccion: '', placa: '', marca: '', modelo: '', color: '', descripcion: '' });
   const [tipo, setTipo] = useState<TipoVehiculo>('moto');
-  const [placa, setPlaca] = useState('');
-  const [marca, setMarca] = useState('');
-  const [color, setColor] = useState('');
+  const [fotos, setFotos] = useState<Partial<FotosConductor>>({});
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const campo = (k: keyof typeof d) => ({ value: d[k], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setD({ ...d, [k]: e.target.value }) });
+  const foto = (k: keyof FotosConductor) => ({ valor: fotos[k], alCambiar: (v: string) => setFotos({ ...fotos, [k]: v }) });
+  const total = rol === 'conductor' ? 4 : 1;
 
-  async function crear(e: React.FormEvent) {
+  // Revisa lo de cada paso antes de seguir.
+  function revisar(): string {
+    if (paso === 1) {
+      if (d.nombre.trim().split(/\s+/).length < 2) return 'Escriba su nombre y apellido.';
+      if (d.telefono.replace(/\D/g, '').length !== 10) return 'El celular debe tener 10 números.';
+      if (rol === 'conductor' && d.cedula.replace(/\D/g, '').length < 6) return 'Escriba su número de cédula.';
+      if (rol === 'conductor' && d.direccion.trim().length < 5) return 'Escriba la dirección donde vive.';
+      if (!/^\d{4}$/.test(d.pin)) return 'La clave debe ser de 4 números.';
+      if (d.pin !== d.pin2) return 'Las dos claves no son iguales.';
+    }
+    if (paso === 2) {
+      if (d.placa.trim().length < 5) return 'Escriba la placa.';
+      if (!d.marca.trim() || !d.color.trim()) return 'Escriba la marca y el color.';
+      if (!fotos.vehiculo || !fotos.placa) return 'Tome la foto del vehículo y la de la placa.';
+    }
+    if (paso === 3 && (!fotos.perfil || !fotos.cedula)) return 'Tome la foto suya y la de la cédula por delante.';
+    if (paso === 4 && d.descripcion.trim().length < 15) return 'Escriba unas palabras sobre usted (mínimo una frase).';
+    return '';
+  }
+
+  async function siguiente(e: React.FormEvent) {
     e.preventDefault();
-    setError('');
-    if (pin !== pin2) { setError('Las dos claves no son iguales.'); return; }
+    const problema = revisar();
+    setError(problema);
+    if (problema) return;
+    if (paso < total) { setPaso(paso + 1); window.scrollTo(0, 0); return; }
     setEnviando(true);
     try {
       await registrar({
-        nombre, telefono, pin, rol,
-        vehiculo: rol === 'conductor' ? { tipo, placa, marca, color } : undefined,
+        nombre: d.nombre, telefono: d.telefono, pin: d.pin, rol,
+        vehiculo: rol === 'conductor' ? { tipo, placa: d.placa, marca: d.marca, modelo: d.modelo, color: d.color } : undefined,
+        perfil: rol === 'conductor' ? { cedula: d.cedula, direccion: d.direccion, descripcion: d.descripcion, fotos: fotos as FotosConductor } : undefined,
       });
       await refrescar();
       ir('/');
     } catch (err) {
       setError((err as Error).message);
-    } finally {
       setEnviando(false);
     }
   }
 
+  const vistaPrevia: Usuario = {
+    id: 'vista', nombre: d.nombre || 'Su nombre', telefono: d.telefono, rol: 'conductor', creado: Date.now(),
+    vehiculo: { tipo, placa: d.placa.toUpperCase() || 'ABC12D', marca: d.marca, modelo: d.modelo, color: d.color },
+    perfil: { cedula: d.cedula, direccion: d.direccion, descripcion: d.descripcion, fotos: fotos as FotosConductor },
+  };
+
   return (
-    <div className="pantalla">
+    <div className="pantalla" style={{ background: 'var(--blanco)' }}>
       <header className="barra">
-        <Link to="/" className="boton-icono" aria-label="Volver"><ArrowLeft size={20} /></Link>
+        {paso > 1
+          ? <button className="boton-icono" onClick={() => { setPaso(paso - 1); setError(''); }} aria-label="Atrás"><ArrowLeft size={20} /></button>
+          : <Link to="/" className="boton-icono" aria-label="Volver"><ArrowLeft size={20} /></Link>}
         <div className="barra-titulo">Crear cuenta</div>
-        <span style={{ width: 40 }} />
+        <span style={{ width: 42 }} />
       </header>
-      <form className="contenido formulario" onSubmit={crear}>
-        <div className="selector-doble">
-          <button type="button" className={rol === 'pasajero' ? 'activo' : ''} onClick={() => setRol('pasajero')}>Quiero viajar</button>
-          <button type="button" className={rol === 'conductor' ? 'activo' : ''} onClick={() => setRol('conductor')}>Quiero conducir</button>
-        </div>
 
-        <label className="campo">
-          <span>Nombre completo</span>
-          <div className="campo-con-icono"><User size={18} />
-            <input value={nombre} onChange={(e) => setNombre(e.target.value)} autoComplete="name" required />
+      <form className="contenido formulario" onSubmit={(e) => void siguiente(e)}>
+        {paso === 1 && (
+          <div className="selector-doble">
+            <button type="button" className={rol === 'pasajero' ? 'activo' : ''} onClick={() => setRol('pasajero')}>Quiero viajar</button>
+            <button type="button" className={rol === 'conductor' ? 'activo' : ''} onClick={() => setRol('conductor')}>Quiero conducir</button>
           </div>
-        </label>
-        <label className="campo">
-          <span>Celular</span>
-          <div className="campo-con-icono"><Phone size={18} />
-            <input inputMode="numeric" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="300 123 4567" required />
-          </div>
-        </label>
-        <div className="fila-2">
-          <label className="campo">
-            <span>Clave (4 números)</span>
-            <div className="campo-con-icono"><Lock size={18} />
-              <input type="password" inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} required />
-            </div>
-          </label>
-          <label className="campo">
-            <span>Repita la clave</span>
-            <div className="campo-con-icono"><Lock size={18} />
-              <input type="password" inputMode="numeric" maxLength={4} value={pin2} onChange={(e) => setPin2(e.target.value.replace(/\D/g, ''))} required />
-            </div>
-          </label>
-        </div>
+        )}
+        {total > 1 && <div className="pasos" aria-label={`Paso ${paso} de ${total}`}>{Array.from({ length: total }, (_, i) => <span key={i} className={i < paso ? 'hecho' : ''} />)}</div>}
 
-        {rol === 'conductor' && (
+        {paso === 1 && (
           <>
-            <div className="subtitulo">Su vehículo</div>
+            <div className="paso-titulo">
+              <h1>{rol === 'conductor' ? 'Sus datos' : 'Sus datos'}</h1>
+              <p>{rol === 'conductor' ? 'Paso 1 de 4. Los usamos para verificar quién es usted.' : 'Con su celular y una clave de 4 números entra a pedir viajes.'}</p>
+            </div>
+            <label className="campo"><span>Nombre y apellido</span>
+              <div className="campo-con-icono"><User size={18} /><input {...campo('nombre')} autoComplete="name" /></div>
+            </label>
+            <label className="campo"><span>Celular</span>
+              <div className="campo-con-icono"><Phone size={18} /><input {...campo('telefono')} inputMode="numeric" placeholder="300 123 4567" autoComplete="tel" /></div>
+            </label>
+            {rol === 'conductor' && (
+              <>
+                <label className="campo"><span>Número de cédula</span>
+                  <div className="campo-con-icono"><IdCard size={18} /><input {...campo('cedula')} inputMode="numeric" /></div>
+                </label>
+                <label className="campo"><span>Dirección donde vive</span>
+                  <div className="campo-con-icono"><House size={18} /><input {...campo('direccion')} placeholder="Calle, carrera, barrio" /></div>
+                </label>
+              </>
+            )}
+            <div className="fila-2">
+              <label className="campo"><span>Clave (4 números)</span>
+                <div className="campo-con-icono"><Lock size={18} /><input type="password" inputMode="numeric" maxLength={4} value={d.pin} onChange={(e) => setD({ ...d, pin: e.target.value.replace(/\D/g, '') })} /></div>
+              </label>
+              <label className="campo"><span>Repita la clave</span>
+                <div className="campo-con-icono"><Lock size={18} /><input type="password" inputMode="numeric" maxLength={4} value={d.pin2} onChange={(e) => setD({ ...d, pin2: e.target.value.replace(/\D/g, '') })} /></div>
+              </label>
+            </div>
+          </>
+        )}
+
+        {paso === 2 && (
+          <>
+            <div className="paso-titulo"><h1>Su vehículo</h1><p>Paso 2 de 4. El pasajero verá el vehículo y la placa para saber cuál es.</p></div>
             <div className="selector-vehiculo">
               {TIPOS.map((t) => (
                 <button type="button" key={t} className={tipo === t ? 'activo' : ''} onClick={() => setTipo(t)}>
-                  <IconoVehiculo tipo={t} tamano={30} />
-                  <span>{NOMBRE_VEHICULO[t]}</span>
+                  <IconoVehiculo tipo={t} tamano={30} /><span>{NOMBRE_VEHICULO[t]}</span>
                 </button>
               ))}
             </div>
-            <label className="campo">
-              <span>Placa</span>
-              <input className="mayusculas" value={placa} onChange={(e) => setPlaca(e.target.value)} placeholder="ABC12D" required />
-            </label>
             <div className="fila-2">
-              <label className="campo"><span>Marca</span>
-                <input value={marca} onChange={(e) => setMarca(e.target.value)} placeholder="Bajaj, AKT…" required />
-              </label>
-              <label className="campo"><span>Color</span>
-                <input value={color} onChange={(e) => setColor(e.target.value)} required />
-              </label>
+              <label className="campo"><span>Placa</span><input className="mayusculas" {...campo('placa')} placeholder="ABC12D" /></label>
+              <label className="campo"><span>Modelo (año)</span><input {...campo('modelo')} inputMode="numeric" placeholder="2020" maxLength={4} /></label>
             </div>
-            <Aviso>Su cuenta queda en revisión. El administrador la aprueba y le carga saldo para empezar a recibir viajes.</Aviso>
+            <div className="fila-2">
+              <label className="campo"><span>Marca</span><input {...campo('marca')} placeholder="Bajaj, AKT…" /></label>
+              <label className="campo"><span>Color</span><input {...campo('color')} /></label>
+            </div>
+            <div className="fotos-grid">
+              <CampoFoto etiqueta={`Foto del ${NOMBRE_VEHICULO[tipo].toLowerCase()}`} obligatoria camara="environment" {...foto('vehiculo')} />
+              <CampoFoto etiqueta="Foto de la placa" obligatoria camara="environment" {...foto('placa')} />
+            </div>
+          </>
+        )}
+
+        {paso === 3 && (
+          <>
+            <div className="paso-titulo"><h1>Documentos</h1><p>Paso 3 de 4. Su foto la verá el pasajero. La cédula y la licencia solo las ve el administrador.</p></div>
+            <div className="fotos-grid">
+              <CampoFoto etiqueta="Foto suya (de frente)" obligatoria redonda camara="user" {...foto('perfil')} />
+              <CampoFoto etiqueta="Cédula por delante" obligatoria camara="environment" {...foto('cedula')} />
+              <CampoFoto etiqueta="Cédula por detrás" camara="environment" {...foto('cedula_reverso')} />
+              <CampoFoto etiqueta="Licencia de conducción" camara="environment" {...foto('licencia')} />
+            </div>
+            <small className="apagado">Las marcadas con * son obligatorias. La foto suya debe ser de frente, sin gafas oscuras ni gorra.</small>
+          </>
+        )}
+
+        {paso === 4 && (
+          <>
+            <div className="paso-titulo"><h1>Su perfil</h1><p>Paso 4 de 4. Cuéntele al pasajero quién es usted. Así se siente seguro al escogerlo.</p></div>
+            <label className="campo"><span>Sobre mí</span>
+              <textarea rows={4} maxLength={240} {...campo('descripcion')} placeholder="Ej: Soy padre de familia, cristiano, responsable. Llevo 6 años manejando moto en Bosconia." />
+              <small>{d.descripcion.length}/240</small>
+            </label>
+            <div className="chips">
+              {EJEMPLOS.map((x) => (
+                <button type="button" key={x} onClick={() => setD({ ...d, descripcion: (d.descripcion.trim() ? d.descripcion.trim().replace(/[.,]?$/, ', ') : '') + (d.descripcion.trim() ? x[0].toLowerCase() + x.slice(1) : x) })}>+ {x}</button>
+              ))}
+            </div>
+            <div className="subtitulo">Así lo verá el pasajero</div>
+            <section className="tarjeta"><PerfilConductor conductor={vistaPrevia} /></section>
+            <Aviso>Al terminar, su cuenta queda en revisión. El administrador verifica sus documentos y le carga saldo para empezar.</Aviso>
           </>
         )}
 
         {error && <Aviso tipo="error">{error}</Aviso>}
-        <button className="boton boton-principal" disabled={enviando}>{enviando ? 'Creando…' : 'Crear cuenta'}</button>
+        <button className="boton boton-principal" disabled={enviando}>
+          {enviando ? 'Creando…' : paso < total ? 'Siguiente' : 'Crear cuenta'}
+        </button>
       </form>
     </div>
   );

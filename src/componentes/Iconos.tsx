@@ -1,5 +1,6 @@
 // Íconos propios de los vehículos, dibujados con el mismo trazo para que se vean parejos.
-import type { TipoVehiculo } from '../lib/datos';
+import { Bus, Church, Hospital, House, Landmark, MapPin, School, ShoppingBasket, Store, Trees } from 'lucide-react';
+import type { CategoriaLugar, TipoVehiculo } from '../lib/datos';
 
 interface Props { tamano?: number; }
 
@@ -50,10 +51,20 @@ export function IconoVehiculo({ tipo, tamano }: { tipo: TipoVehiculo; tamano?: n
 export function Logo({ tamano = 40 }: Props) {
   return (
     <svg width={tamano} height={tamano} viewBox="0 0 512 512" aria-hidden>
-      <rect width="512" height="512" rx="112" fill="#f5b400" />
-      <path d="M256 92c-70 0-126 55-126 124 0 92 126 204 126 204s126-112 126-204c0-69-56-124-126-124z" fill="#0b5d33" />
-      <circle cx="256" cy="214" r="52" fill="#f5b400" />
-      <path d="M232 190l50 24-50 24z" fill="#0b5d33" />
+      <rect width="512" height="512" rx="112" fill="#111214" />
+      <path d="M256 96c-68 0-122 53-122 120 0 90 122 200 122 200s122-110 122-200c0-67-54-120-122-120z" fill="#ffc21a" />
+      <circle cx="256" cy="214" r="46" fill="#111214" />
     </svg>
   );
 }
+
+// Ícono según el tipo de lugar (mercado, hospital, iglesia…).
+export function IconoCategoria({ categoria, tamano = 16 }: { categoria: CategoriaLugar; tamano?: number }) {
+  const C = ICONO_CATEGORIA[categoria] ?? MapPin;
+  return <C size={tamano} />;
+}
+
+const ICONO_CATEGORIA: Record<CategoriaLugar, typeof MapPin> = {
+  mercado: ShoppingBasket, salud: Hospital, plaza: Trees, transporte: Bus, educacion: School,
+  iglesia: Church, gobierno: Landmark, comercio: Store, barrio: House, otro: MapPin,
+};

@@ -11,7 +11,26 @@ export interface Vehiculo {
   tipo: TipoVehiculo;
   placa: string;
   marca: string;
+  modelo?: string; // año del vehículo
   color: string;
+}
+
+// Fotos del conductor. Hoy se guardan comprimidas en el teléfono; con Firebase irán a Storage y aquí quedará la dirección.
+export interface FotosConductor {
+  perfil: string; // foto de la cara del conductor (la ve el pasajero)
+  cedula: string; // cédula por delante
+  cedula_reverso?: string;
+  licencia?: string; // licencia de conducción
+  vehiculo: string; // foto del vehículo completo (la ve el pasajero)
+  placa: string; // foto de la placa
+}
+
+// Perfil público + datos de verificación del conductor.
+export interface PerfilConductor {
+  cedula: string;
+  direccion: string; // dónde vive
+  descripcion: string; // "Soy trabajador, cristiano, padre de familia…" (lo ve el pasajero)
+  fotos: FotosConductor;
 }
 
 // Colección futura: `usuarios`
@@ -23,6 +42,7 @@ export interface Usuario {
   creado: number; // fecha en milisegundos
   // Solo conductores:
   vehiculo?: Vehiculo;
+  perfil?: PerfilConductor;
   estado_conductor?: EstadoConductor;
   saldo?: number; // pesos, prepago
   en_linea?: boolean;
@@ -63,7 +83,21 @@ export const TARIFAS_INICIALES: Record<TipoVehiculo, Tarifa> = {
 export interface Punto {
   lat: number;
   lng: number;
+  nombre?: string; // nombre del lugar o dirección escogida ("Mercado público", "Calle 10 # 5-20")
   referencia: string; // "frente a la iglesia", "casa azul de la esquina"…
+}
+
+export type CategoriaLugar = 'mercado' | 'salud' | 'plaza' | 'transporte' | 'educacion' | 'iglesia' | 'gobierno' | 'comercio' | 'barrio' | 'otro';
+
+// Colección futura: `lugares`. Sitios conocidos de Bosconia que carga el administrador para que la gente los busque escribiendo.
+export interface Lugar {
+  id: string;
+  nombre: string;
+  categoria: CategoriaLugar;
+  lat: number;
+  lng: number;
+  direccion?: string;
+  creado: number;
 }
 
 export type EstadoViaje = 'buscando' | 'aceptado' | 'en_curso' | 'terminado' | 'cancelado';
@@ -80,6 +114,7 @@ export interface Viaje {
   distancia_km: number; // aproximada (línea recta × 1,3)
   precio_sugerido: number;
   precio_ofrecido: number;
+  nota?: string; // comentario para el conductor ("llevo una maleta", "voy con un niño")
   pago: 'efectivo';
   estado: EstadoViaje;
   creado: number;
@@ -92,6 +127,7 @@ interface Base {
   movimientos: MovimientoSaldo[];
   config: Config;
   viajes: Viaje[];
+  lugares: Lugar[];
 }
 
 const LLAVE = 'bosconiago:datos';
@@ -140,11 +176,13 @@ async function base(): Promise<Base> {
       movimientos: [],
       config: { comision_fija: 1000, tarifas: TARIFAS_INICIALES },
       viajes: [],
+      lugares: [],
     };
     guardar();
   }
   // Datos guardados con una versión anterior de la app: se completan sin perder nada.
   memoria.viajes ??= [];
+  memoria.lugares ??= [];
   memoria.config.tarifas = { ...TARIFAS_INICIALES, ...(memoria.config.tarifas ?? {}) };
   return memoria;
 }
@@ -194,6 +232,7 @@ export interface DatosRegistro {
   pin: string;
   rol: 'pasajero' | 'conductor';
   vehiculo?: Vehiculo;
+  perfil?: PerfilConductor;
 }
 
 export async function registrar(d: DatosRegistro): Promise<Usuario> {
@@ -206,7 +245,16 @@ export async function registrar(d: DatosRegistro): Promise<Usuario> {
   const u: Usuario = { id: nuevoId(), nombre: d.nombre.trim(), telefono: tel, rol: d.rol, creado: Date.now() };
   if (d.rol === 'conductor') {
     if (!d.vehiculo || d.vehiculo.placa.trim().length < 5) throw new Error('Escriba la placa del vehículo.');
-    u.vehiculo = { ...d.vehiculo, placa: d.vehiculo.placa.trim().toUpperCase(), marca: d.vehiculo.marca.trim(), color: d.vehiculo.color.trim() };
+    const p = d.perfil;
+    if (!p || p.cedula.replace(/\D/g, '').length < 6) throw new Error('Escriba su número de cédula.');
+    if (p.direccion.trim().length < 5) throw new Error('Escriba la dirección donde vive.');
+    const faltan = (['perfil', 'cedula', 'vehiculo', 'placa'] as const).filter((k) => !p.fotos[k]);
+    if (faltan.length) throw new Error('Faltan fotos: ' + faltan.map((k) => NOMBRE_FOTO[k]).join(', ') + '.');
+    u.vehiculo = {
+      ...d.vehiculo, placa: d.vehiculo.placa.trim().toUpperCase(), marca: d.vehiculo.marca.trim(),
+      modelo: d.vehiculo.modelo?.trim(), color: d.vehiculo.color.trim(),
+    };
+    u.perfil = { ...p, cedula: p.cedula.replace(/\D/g, ''), direccion: p.direccion.trim(), descripcion: p.descripcion.trim() };
     u.estado_conductor = 'pendiente';
     u.saldo = 0;
     u.en_linea = false;
@@ -302,6 +350,7 @@ export interface DatosViaje {
   distancia_km: number;
   precio_sugerido: number;
   precio_ofrecido: number;
+  nota?: string;
 }
 
 export async function pedirViaje(pasajero: Usuario, d: DatosViaje): Promise<Viaje> {
@@ -344,7 +393,44 @@ export async function cancelarViaje(viajeId: string, por: 'pasajero' | 'conducto
   guardar();
 }
 
+// ---------- Lugares de Bosconia ----------
+
+export async function listarLugares(): Promise<Lugar[]> {
+  const b = await base();
+  return [...b.lugares].sort((a, c) => a.nombre.localeCompare(c.nombre, 'es'));
+}
+
+export async function guardarLugar(l: Omit<Lugar, 'id' | 'creado'> & { id?: string }): Promise<void> {
+  if (l.nombre.trim().length < 3) throw new Error('Escriba el nombre del lugar.');
+  const b = await base();
+  const existente = l.id ? b.lugares.find((x) => x.id === l.id) : undefined;
+  if (existente) Object.assign(existente, { ...l, nombre: l.nombre.trim() });
+  else b.lugares.push({ ...l, nombre: l.nombre.trim(), id: nuevoId(), creado: Date.now() });
+  guardar();
+}
+
+export async function borrarLugar(id: string): Promise<void> {
+  const b = await base();
+  b.lugares = b.lugares.filter((x) => x.id !== id);
+  guardar();
+}
+
+// Últimos destinos de cada pasajero (solo en su teléfono).
+export function leerRecientes(usuarioId: string): Punto[] {
+  try { return JSON.parse(leerLocal('bosconiago:recientes:' + usuarioId) ?? '[]') as Punto[]; } catch { return []; }
+}
+export function guardarReciente(usuarioId: string, p: Punto) {
+  if (!p.nombre) return;
+  const lista = [p, ...leerRecientes(usuarioId).filter((x) => x.nombre !== p.nombre)].slice(0, 5);
+  escribirLocal('bosconiago:recientes:' + usuarioId, JSON.stringify(lista));
+}
+
 // ---------- Utilidades ----------
+
+export const NOMBRE_FOTO: Record<keyof FotosConductor, string> = {
+  perfil: 'foto suya', cedula: 'cédula (frente)', cedula_reverso: 'cédula (atrás)', licencia: 'licencia de conducción',
+  vehiculo: 'foto del vehículo', placa: 'foto de la placa',
+};
 
 export function pesos(v: number): string {
   return '$' + Math.round(v).toLocaleString('es-CO');

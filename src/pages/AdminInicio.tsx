@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Users, Bike, Settings, Check, X, Plus, Phone } from 'lucide-react';
+import { Users, Bike, Settings, Check, X, Plus, Phone, IdCard, MapPinned } from 'lucide-react';
 import {
   cambiarEstadoConductor, guardarConfig, leerConfig, listarUsuarios, NOMBRE_VEHICULO, pesos, recargarSaldo,
   type Config, type EstadoConductor, type Tarifa, type TipoVehiculo, type Usuario,
@@ -7,8 +7,10 @@ import {
 import { useDatos, useSesion } from '../lib/sesion';
 import { IconoVehiculo } from '../componentes/Iconos';
 import { Aviso, Pantalla, Ventana } from '../componentes/Comunes';
+import PerfilConductor from '../componentes/PerfilConductor';
+import AdminLugares from './AdminLugares';
 
-type Pestana = 'conductores' | 'pasajeros' | 'ajustes';
+type Pestana = 'conductores' | 'pasajeros' | 'lugares' | 'ajustes';
 type Filtro = 'pendiente' | 'aprobado' | 'otros';
 
 const NOMBRE_ESTADO: Record<EstadoConductor, string> = {
@@ -36,11 +38,13 @@ export default function AdminInicio() {
       <nav className="pestanas">
         <button className={pestana === 'conductores' ? 'activo' : ''} onClick={() => setPestana('conductores')}><Bike size={18} /> Conductores</button>
         <button className={pestana === 'pasajeros' ? 'activo' : ''} onClick={() => setPestana('pasajeros')}><Users size={18} /> Pasajeros</button>
+        <button className={pestana === 'lugares' ? 'activo' : ''} onClick={() => setPestana('lugares')}><MapPinned size={18} /> Lugares</button>
         <button className={pestana === 'ajustes' ? 'activo' : ''} onClick={() => setPestana('ajustes')}><Settings size={18} /> Ajustes</button>
       </nav>
 
       {pestana === 'conductores' && <Conductores lista={conductores} />}
       {pestana === 'pasajeros' && <Pasajeros lista={pasajeros} />}
+      {pestana === 'lugares' && <AdminLugares />}
       {pestana === 'ajustes' && <Ajustes />}
     </Pantalla>
   );
@@ -51,6 +55,7 @@ function Conductores({ lista }: { lista: Usuario[] }) {
   // Si nadie ha escogido filtro, abre en "Por aprobar" cuando hay pendientes.
   const filtro: Filtro = escogido ?? (lista.some((c) => c.estado_conductor === 'pendiente') ? 'pendiente' : 'aprobado');
   const [recargar, setRecargar] = useState<Usuario | null>(null);
+  const [ver, setVer] = useState<Usuario | null>(null);
   const [rechazar, setRechazar] = useState<{ u: Usuario; estado: 'rechazado' | 'suspendido' } | null>(null);
   const visibles = lista.filter((c) => {
     const e = c.estado_conductor ?? 'pendiente';
@@ -70,7 +75,9 @@ function Conductores({ lista }: { lista: Usuario[] }) {
       {visibles.map((c) => (
         <section key={c.id} className="tarjeta conductor">
           <div className="conductor-cabeza">
-            {c.vehiculo && <span className="opcion-icono"><IconoVehiculo tipo={c.vehiculo.tipo} tamano={30} /></span>}
+            {c.perfil?.fotos.perfil
+              ? <img className="avatar" src={c.perfil.fotos.perfil} alt="" />
+              : c.vehiculo && <span className="opcion-icono"><IconoVehiculo tipo={c.vehiculo.tipo} tamano={30} /></span>}
             <div className="opcion-texto">
               <strong>{c.nombre}</strong>
               <small>{c.vehiculo ? `${NOMBRE_VEHICULO[c.vehiculo.tipo]} · ${c.vehiculo.placa} · ${c.vehiculo.marca} · ${c.vehiculo.color}` : ''}</small>
@@ -85,6 +92,7 @@ function Conductores({ lista }: { lista: Usuario[] }) {
           </div>
           {c.motivo_estado && c.estado_conductor !== 'aprobado' && <small className="apagado">Motivo: {c.motivo_estado}</small>}
           <div className="acciones">
+            <button className="boton boton-chico boton-gris" onClick={() => setVer(c)}><IdCard size={16} /> Perfil y documentos</button>
             {c.estado_conductor === 'pendiente' && (
               <>
                 <button className="boton boton-chico boton-rojo" onClick={() => setRechazar({ u: c, estado: 'rechazado' })}><X size={16} /> Rechazar</button>
@@ -104,6 +112,18 @@ function Conductores({ lista }: { lista: Usuario[] }) {
         </section>
       ))}
 
+      {ver && (
+        <Ventana titulo="Perfil y documentos" alCerrar={() => setVer(null)}>
+          <PerfilConductor conductor={ver} completo />
+          <a className="enlace" href={`https://wa.me/57${ver.telefono}`} target="_blank" rel="noreferrer"><Phone size={14} /> Escribirle por WhatsApp</a>
+          <div className="acciones">
+            <button className="boton boton-chico boton-gris" onClick={() => setVer(null)}>Cerrar</button>
+            {ver.estado_conductor !== 'aprobado' && (
+              <button className="boton boton-chico boton-verde" onClick={() => void cambiarEstadoConductor(ver.id, 'aprobado').then(() => setVer(null))}><Check size={16} /> Aprobar</button>
+            )}
+          </div>
+        </Ventana>
+      )}
       {recargar && <VentanaRecarga conductor={recargar} alCerrar={() => setRecargar(null)} />}
       {rechazar && <VentanaMotivo {...rechazar} alCerrar={() => setRechazar(null)} />}
     </>

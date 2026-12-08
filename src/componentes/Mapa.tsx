@@ -1,86 +1,132 @@
-// Mapa de Bosconia con OpenStreetMap (gratis, sin cuenta). Muestra el punto de recogida (verde) y el destino (amarillo).
+// Mapa de Bosconia. Fondo de calles de CARTO "Voyager" (basado en OpenStreetMap): limpio y fácil de leer, como en las apps grandes.
+// Pines dibujados en el código (no imágenes de internet): punto de recogida negro y destino amarillo.
+// Modo "fijar": el pin queda quieto en el centro y la persona mueve el mapa debajo, como en Uber.
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { BOSCONIA, RADIO_SERVICIO_KM, type LatLng } from '../lib/geo';
 
 interface Props {
-  origen: LatLng | null;
-  destino: LatLng | null;
+  origen?: LatLng | null;
+  destino?: LatLng | null;
   alTocar?: (p: LatLng) => void;
+  // Modo fijar en el mapa
+  fijar?: 'origen' | 'destino' | null;
+  alMover?: (p: LatLng) => void;
+  centro?: LatLng | null; // a dónde llevar el mapa
   alto?: string;
+  relleno?: { arriba?: number; abajo?: number }; // espacio que tapan otras cosas, para encuadrar bien la ruta
+  children?: React.ReactNode;
 }
 
-// Íconos dibujados (no imágenes de internet), para que se vean aun sin señal.
-function pin(color: string, letra: string) {
-  return L.divIcon({
-    className: 'pin-mapa',
-    html: `<svg width="34" height="44" viewBox="0 0 34 44"><path d="M17 1C8.2 1 1 8 1 16.7 1 28.5 17 43 17 43s16-14.5 16-26.3C33 8 25.8 1 17 1z" fill="${color}" stroke="#fff" stroke-width="2"/><text x="17" y="22" text-anchor="middle" font-size="14" font-weight="700" font-family="system-ui" fill="#fff">${letra}</text></svg>`,
-    iconSize: [34, 44],
-    iconAnchor: [17, 43],
-  });
-}
-const PIN_ORIGEN = pin('#12804a', 'A');
-const PIN_DESTINO = pin('#d99a00', 'B');
+const PIN_ORIGEN = L.divIcon({
+  className: 'pin-mapa',
+  html: '<svg width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="#111214" stroke="#fff" stroke-width="3"/><circle cx="14" cy="14" r="4.5" fill="#fff"/></svg>',
+  iconSize: [28, 28],
+  iconAnchor: [14, 14],
+});
 
-export default function Mapa({ origen, destino, alTocar, alto = '46dvh' }: Props) {
+export function svgPinDestino(tamano = 40) {
+  return `<svg width="${tamano * 0.8}" height="${tamano}" viewBox="0 0 32 40"><path d="M16 1C7.7 1 1 7.6 1 15.8 1 26.9 16 39 16 39s15-12.1 15-23.2C31 7.6 24.3 1 16 1z" fill="#ffc21a" stroke="#111214" stroke-width="2.5"/><rect x="11" y="11" width="10" height="10" rx="1.5" fill="#111214"/></svg>`;
+}
+
+const PIN_DESTINO = L.divIcon({ className: 'pin-mapa', html: svgPinDestino(40), iconSize: [32, 40], iconAnchor: [16, 39] });
+
+export default function Mapa({ origen, destino, alTocar, fijar, alMover, centro, alto = '46dvh', relleno, children }: Props) {
   const caja = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map | null>(null);
   const capas = useRef<L.LayerGroup | null>(null);
   const tocar = useRef(alTocar);
+  const mover = useRef(alMover);
   const [sinFondo, setSinFondo] = useState(false);
+  const [moviendo, setMoviendo] = useState(false);
   tocar.current = alTocar;
+  mover.current = alMover;
 
   // Crear el mapa una sola vez.
   useEffect(() => {
     if (!caja.current || mapa.current) return;
-    const centro = L.latLng(BOSCONIA.lat, BOSCONIA.lng);
-    const limite = centro.toBounds(RADIO_SERVICIO_KM * 2000 + 2000);
+    const c = L.latLng(BOSCONIA.lat, BOSCONIA.lng);
     const m = L.map(caja.current, {
-      center: centro, zoom: 15, minZoom: 13, maxZoom: 19, maxBounds: limite, maxBoundsViscosity: 0.8,
-      zoomControl: false, attributionControl: true,
+      center: c, zoom: 15, minZoom: 13, maxZoom: 19, maxBounds: c.toBounds(RADIO_SERVICIO_KM * 2000 + 3000), maxBoundsViscosity: 0.8,
+      zoomControl: false,
     });
+    m.attributionControl.setPrefix(false);
     let errores = 0;
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '© OpenStreetMap',
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19, subdomains: 'abcd',
+      attribution: '© OpenStreetMap © CARTO',
     }).on('tileerror', () => { errores += 1; if (errores > 3) setSinFondo(true); })
       .on('tileload', () => setSinFondo(false))
       .addTo(m);
-    m.attributionControl.setPrefix(false);
-    L.control.zoom({ position: 'topright' }).addTo(m);
-    // Zona de servicio: un círculo suave que marca hasta dónde llega la app.
-    L.circle(centro, { radius: RADIO_SERVICIO_KM * 1000, color: '#0b5d33', weight: 1.5, fill: false, dashArray: '6 6', interactive: false }).addTo(m);
+    // Zona de servicio: hasta dónde llega la app.
+    L.circle(c, { radius: RADIO_SERVICIO_KM * 1000, color: '#111214', weight: 1.2, opacity: .5, fill: false, dashArray: '4 8', interactive: false }).addTo(m);
     m.on('click', (e: L.LeafletMouseEvent) => tocar.current?.({ lat: e.latlng.lat, lng: e.latlng.lng }));
+    m.on('movestart', () => setMoviendo(true));
+    m.on('moveend', () => { setMoviendo(false); const k = m.getCenter(); mover.current?.({ lat: k.lat, lng: k.lng }); });
     capas.current = L.layerGroup().addTo(m);
     mapa.current = m;
-    // Si el tamaño de la caja cambia (teclado, giro), el mapa se acomoda.
     const ro = new ResizeObserver(() => m.invalidateSize());
     ro.observe(caja.current);
     return () => { ro.disconnect(); m.remove(); mapa.current = null; };
   }, []);
 
-  // Dibujar los puntos y encuadrarlos.
+  // Llevar el mapa a un punto.
+  useEffect(() => {
+    if (centro && mapa.current) mapa.current.setView([centro.lat, centro.lng], Math.max(mapa.current.getZoom(), 17), { animate: true });
+  }, [centro?.lat, centro?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Dibujar puntos y ruta (en modo fijar no se dibuja el punto que se está fijando).
   useEffect(() => {
     const m = mapa.current;
     const g = capas.current;
     if (!m || !g) return;
     g.clearLayers();
-    const puntos: L.LatLng[] = [];
-    if (origen) { L.marker([origen.lat, origen.lng], { icon: PIN_ORIGEN, interactive: false }).addTo(g); puntos.push(L.latLng(origen.lat, origen.lng)); }
-    if (destino) { L.marker([destino.lat, destino.lng], { icon: PIN_DESTINO, interactive: false }).addTo(g); puntos.push(L.latLng(destino.lat, destino.lng)); }
-    if (origen && destino) {
-      L.polyline(puntos, { color: '#0b5d33', weight: 4, dashArray: '2 10', lineCap: 'round', interactive: false }).addTo(g);
-      m.fitBounds(L.latLngBounds(puntos), { paddingTopLeft: [50, 90], paddingBottomRight: [50, 50], maxZoom: 17 });
-    } else if (puntos.length === 1) {
-      m.setView(puntos[0], Math.max(m.getZoom(), 16));
+    const a = fijar === 'origen' ? null : origen;
+    const b = fijar === 'destino' ? null : destino;
+    if (a) L.marker([a.lat, a.lng], { icon: PIN_ORIGEN, interactive: false }).addTo(g);
+    if (b) L.marker([b.lat, b.lng], { icon: PIN_DESTINO, interactive: false }).addTo(g);
+    if (a && b && !fijar) {
+      L.polyline(curva(a, b), { color: '#111214', weight: 4.5, opacity: .9, lineCap: 'round', interactive: false }).addTo(g);
+      m.fitBounds(L.latLngBounds([[a.lat, a.lng], [b.lat, b.lng]]), {
+        paddingTopLeft: [50, (relleno?.arriba ?? 0) + 60], paddingBottomRight: [50, (relleno?.abajo ?? 0) + 50], maxZoom: 17,
+      });
+    } else if (!fijar && (a || b)) {
+      const p = (a ?? b)!;
+      m.setView([p.lat, p.lng], Math.max(m.getZoom(), 16));
     }
-  }, [origen?.lat, origen?.lng, destino?.lat, destino?.lng]);
+  }, [origen?.lat, origen?.lng, destino?.lat, destino?.lng, fijar]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className={`mapa ${sinFondo ? 'mapa-sin-fondo' : ''}`} style={{ height: alto }}>
+    <div className={`mapa ${sinFondo ? 'mapa-sin-fondo' : ''} ${moviendo ? 'mapa-moviendo' : ''}`} style={{ height: alto }}>
       <div ref={caja} className="mapa-lienzo" />
-      {sinFondo && <div className="mapa-aviso">Sin señal: el mapa de calles no cargó, pero puede marcar los puntos igual.</div>}
+      {fijar && (
+        <>
+          <div className="mapa-centro-sombra" />
+          <div className="mapa-centro" dangerouslySetInnerHTML={{ __html: fijar === 'destino' ? svgPinDestino(48) : svgPinOrigenAlto() }} />
+        </>
+      )}
+      {sinFondo && <div className="mapa-aviso">Sin señal: las calles no cargaron, pero puede marcar los puntos igual.</div>}
+      {children}
     </div>
   );
+}
+
+function svgPinOrigenAlto() {
+  return '<svg width="30" height="48" viewBox="0 0 30 48"><line x1="15" y1="22" x2="15" y2="47" stroke="#111214" stroke-width="3" stroke-linecap="round"/><circle cx="15" cy="14" r="12" fill="#111214" stroke="#fff" stroke-width="3"/><circle cx="15" cy="14" r="4.5" fill="#fff"/></svg>';
+}
+
+// Línea suavemente curva entre los dos puntos (se ve más natural que una recta, como en las apps de viajes).
+function curva(a: LatLng, b: LatLng): L.LatLngExpression[] {
+  const medio = { lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 };
+  const dx = b.lng - a.lng;
+  const dy = b.lat - a.lat;
+  const ctrl = { lat: medio.lat + dx * 0.18, lng: medio.lng - dy * 0.18 };
+  const puntos: L.LatLngExpression[] = [];
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24;
+    const u = 1 - t;
+    puntos.push([u * u * a.lat + 2 * u * t * ctrl.lat + t * t * b.lat, u * u * a.lng + 2 * u * t * ctrl.lng + t * t * b.lng]);
+  }
+  return puntos;
 }
