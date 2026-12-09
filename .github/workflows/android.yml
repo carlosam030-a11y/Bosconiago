@@ -67,8 +67,11 @@ jobs:
             cp app/build/outputs/bundle/release/app-release.aab ../BosconiaGo.aab
             cp app/build/outputs/apk/release/app-release.apk ../BosconiaGo.apk
           else
-            ./gradlew assembleDebug --no-daemon
+            ./gradlew assembleDebug bundleRelease --no-daemon
             cp app/build/outputs/apk/debug/app-debug.apk ../BosconiaGo.apk
+            # AAB SIN firmar: solo como artefacto (se firma aparte con la llave de Carlos); no va a Releases.
+            mkdir -p ../sin-firmar
+            cp app/build/outputs/bundle/release/app-release.aab ../sin-firmar/BosconiaGo-sin-firmar.aab
           fi
 
       - uses: actions/upload-artifact@v4
@@ -77,6 +80,12 @@ jobs:
           path: |
             BosconiaGo.aab
             BosconiaGo.apk
+          if-no-files-found: ignore
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BosconiaGo-aab-sin-firmar
+          path: sin-firmar/BosconiaGo-sin-firmar.aab
           if-no-files-found: ignore
 
       - name: Publicar en Releases
