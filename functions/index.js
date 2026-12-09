@@ -272,3 +272,38 @@ exports.calificaciones = onDocumentUpdated({ document: 'viajes/{id}' }, async (e
   if (!antes.calificacion_conductor && despues.calificacion_conductor) await sumar(despues.conductor_id, despues.calificacion_conductor);
   if (!antes.calificacion_pasajero && despues.calificacion_pasajero) await sumar(despues.pasajero_id, despues.calificacion_pasajero);
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+// borrarCuenta (Google Play exige poder borrar la cuenta): al crearse solicitudes_borrado/{uid} se borran el perfil,
+// el celular, lo privado (cédula, fotos, dirección, familiar), la ubicación, los registros únicos y la cuenta de ingreso.
+// Los viajes, recargas y comisiones se conservan SIN el celular ni el nombre (seguridad y contabilidad).
+// ---------------------------------------------------------------------------------------------------------------
+exports.borrarCuenta = onDocumentCreated({ document: 'solicitudes_borrado/{uid}', timeoutSeconds: 120 }, async (event) => {
+  const uid = event.params.uid;
+  const ref = event.data.ref;
+  try {
+    const lote = db.batch();
+    for (const c of ['usuarios', 'usuarios_privado', 'telefonos', 'ubicaciones']) lote.delete(db.doc(`${c}/${uid}`));
+    const unicos = await db.collection('registros_unicos').where('uid', '==', uid).get();
+    unicos.forEach((d) => lote.delete(d.ref));
+    await lote.commit();
+
+    // Viajes: se quitan nombre y celular; si alguno seguía activo, se cancela.
+    const activos = ['buscando', 'aceptado', 'en_curso'];
+    for (const campo of ['pasajero_id', 'conductor_id']) {
+      const viajes = await db.collection('viajes').where(campo, '==', uid).get();
+      for (const v of viajes.docs) {
+        const cambios = campo === 'pasajero_id'
+          ? { pasajero_nombre: 'Usuario eliminado', pasajero_telefono: admin.firestore.FieldValue.delete() }
+          : { 'conductor.nombre': 'Conductor eliminado', 'conductor.telefono': '' };
+        if (activos.includes(v.data().estado)) Object.assign(cambios, { estado: 'cancelado', cancelado_por: 'admin' });
+        await v.ref.update(cambios);
+      }
+    }
+    try { await admin.auth().deleteUser(uid); } catch (e) { if (e.code !== 'auth/user-not-found') throw e; }
+    await ref.update({ estado: 'hecho', hecho: Date.now() });
+  } catch (e) {
+    logger.error('No se pudo borrar la cuenta', uid, e);
+    await ref.update({ estado: 'error', error: String(e.message || e) });
+  }
+});

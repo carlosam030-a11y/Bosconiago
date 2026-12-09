@@ -45,6 +45,13 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
+    // Solicitud para borrar la cuenta (Google Play). La Cloud Function borrarCuenta hace el borrado.
+    match /solicitudes_borrado/{uid} {
+      allow read: if esAdmin() || (conSesion() && request.auth.uid == uid);
+      allow create: if conSesion() && request.auth.uid == uid && request.resource.data.uid == uid;
+      allow update, delete: if esAdmin();
+    }
+
     // Celular de cada usuario: solo el dueño y el administrador.
     match /telefonos/{uid} {
       allow read: if esAdmin() || (conSesion() && request.auth.uid == uid);

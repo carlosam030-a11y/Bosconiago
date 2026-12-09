@@ -73,6 +73,10 @@ export default function Ingreso() {
         {error && <Aviso tipo="error">{error}</Aviso>}
         <button className="boton boton-principal" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</button>
         <Link to="/registro" className="boton boton-secundario">Crear cuenta</Link>
+        <div className="enlaces-legales">
+          <Link to="/politica">Política de datos</Link>
+          <Link to="/borrar-cuenta">Borrar mi cuenta</Link>
+        </div>
       </form>
     </div>
   );

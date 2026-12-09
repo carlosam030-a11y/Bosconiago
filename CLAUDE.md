@@ -171,6 +171,18 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
 - Registro: casilla obligatoria de autorización de datos (Ley 1581 de 2012) con `PoliticaDatos.tsx` (VERSION_POLITICA);
   se guarda usuarios.autorizacion_datos {version, fecha}. Texto para revisar con abogado.
 
+## Play Store (Carlos 2026-12-09)
+- App Android con Capacitor 9 (`capacitor.config.ts`, carpeta `android/`, paquete com.bosconiago.app, target SDK 37): carga
+  https://bosconiago.web.app (se actualiza sola). Íconos y splash: pin amarillo sobre negro (/home/claude/herramientas/iconos.py
+  los genera). Permisos SOLO: internet, ubicación, cámara, vibración, pantalla encendida.
+- `.github/workflows/android.yml` arma BosconiaGo.aab (Play Store) + BosconiaGo.apk en Releases, firmadas con la LLAVE DE
+  SUBIDA (secretos LLAVE_B64 y LLAVE_CLAVE, alias bosconiago; la llave la tiene Carlos, NUNCA en el repo). Sin secretos: solo APK de prueba.
+- Exigencias de Google ya hechas: borrar cuenta en la app (menú Mi cuenta → Borrar mi cuenta) y en la web
+  https://bosconiago.web.app/#/borrar-cuenta (`BorrarCuenta.tsx` → `solicitudes_borrado/{uid}` → función `borrarCuenta` borra
+  perfil, celular, privado, ubicación, registros únicos y la cuenta; viajes quedan sin nombre/celular). Política en
+  https://bosconiago.web.app/#/politica. Imágenes de la ficha en `play-store/` (ícono 512, gráfico 1024×500).
+- Falta (Carlos): cuenta de desarrollador (personal), prueba cerrada 12 personas × 14 días, formulario de Seguridad de los datos.
+
 ## Orden de trabajo acordado
 1. Base (hecho). 2. Pasajero: mapa, origen y destino, ofrecer precio (hecho).
 3. Conductor: solicitudes cercanas, aceptar o contraofertar, iniciar y terminar viaje (descuenta comisión) (hecho 2026-12-08).

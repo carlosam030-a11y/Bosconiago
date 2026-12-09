@@ -1,9 +1,9 @@
 // Autorización de tratamiento de datos personales (Ley 1581 de 2012, Colombia). Texto sencillo para revisar con un abogado.
 export const VERSION_POLITICA = '2026-12-08';
 
-export default function PoliticaDatos() {
+export default function PoliticaDatos({ completa = false }: { completa?: boolean }) {
   return (
-    <div className="politica">
+    <div className={completa ? 'politica politica-completa' : 'politica'}>
       <p><strong>Responsable:</strong> BosconiaGo, administrado por Carlos Aguilar, Bosconia (Cesar). Contacto: WhatsApp 321 709 2902.</p>
       <p><strong>Qué datos guardamos:</strong> nombre y celular. De los conductores además: cédula y sus fotos, foto de la cara,
         dirección, barrio, ubicación de la casa (si la da), datos y fotos del vehículo y la placa, documentos opcionales
@@ -17,6 +17,9 @@ export default function PoliticaDatos() {
       <p><strong>Dónde se guardan:</strong> en los servidores de Google (Firebase), con conexión cifrada.</p>
       <p><strong>Sus derechos:</strong> puede conocer, actualizar, corregir o pedir que borremos sus datos, y retirar esta
         autorización, escribiendo al contacto de arriba. También puede quejarse ante la Superintendencia de Industria y Comercio.</p>
+      <p><strong>Borrar su cuenta:</strong> desde la app (menú Mi cuenta → Borrar mi cuenta) o en
+        bosconiago.web.app/#/borrar-cuenta. Se borran su perfil, celular, fotos, documentos, dirección, contacto y ubicación.
+        Se conserva, sin su celular, el registro de viajes, recargas y comisiones por seguridad y contabilidad.</p>
       <p><strong>Datos sensibles:</strong> la foto de la cara es un dato sensible; usted no está obligado a darla, pero sin ella
         no se puede aprobar una cuenta de conductor.</p>
     </div>

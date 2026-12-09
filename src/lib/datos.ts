@@ -421,6 +421,17 @@ export async function cambiarClaveLarga(actual: string, nueva: string) {
   } catch (e) { throw mensajeError(e); }
 }
 
+// Borrar la cuenta (Google Play lo exige). Se deja la solicitud; la Cloud Function `borrarCuenta` borra todo y la sesión.
+export async function pedirBorrarCuenta() {
+  const u = vivo.usuario;
+  if (!u) throw new Error('Inicie sesión primero.');
+  if (vivo.viajeActivo || vivo.viajeConductor) throw new Error('Termine o cancele primero el viaje que tiene.');
+  try {
+    await setDoc(doc(db, 'solicitudes_borrado', u.id), { uid: u.id, nombre: u.nombre, rol: u.rol, fecha: Date.now(), estado: 'pendiente' });
+    if (u.rol === 'conductor') await cambiarEnLinea(u.id, false).catch(() => undefined);
+  } catch (e) { throw mensajeError(e); }
+}
+
 async function moverTelefono(uid: string, telefono: string) {
   try {
     await setDoc(doc(db, 'telefonos', uid), { telefono: limpiarTelefono(telefono) }, { merge: true });

@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { LogOut } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { CircleUser, FileText, LogOut, Trash2 } from 'lucide-react';
 import { useSesion } from '../lib/sesion';
 import { Logo } from './Iconos';
 
@@ -7,6 +8,8 @@ const NOMBRE_ROL = { pasajero: 'Pasajero', conductor: 'Conductor', admin: 'Admin
 
 export function Barra() {
   const { usuario, cerrar } = useSesion();
+  const [menu, setMenu] = useState(false);
+  const ir = useNavigate();
   return (
     <header className="barra">
       <div className="barra-marca">
@@ -17,9 +20,18 @@ export function Barra() {
         </div>
       </div>
       {usuario && (
-        <button className="boton-icono" onClick={cerrar} aria-label="Cerrar sesión" title="Cerrar sesión">
-          <LogOut size={20} />
+        <button className="boton-icono" onClick={() => setMenu(true)} aria-label="Mi cuenta" title="Mi cuenta">
+          <CircleUser size={22} />
         </button>
+      )}
+      {menu && usuario && (
+        <Ventana titulo={`Mi cuenta · ${usuario.nombre}`} alCerrar={() => setMenu(false)}>
+          <div className="menu-cuenta">
+            <button className="boton boton-gris" onClick={() => { setMenu(false); ir('/politica'); }}><FileText size={18} /> Política de datos</button>
+            {usuario.rol !== 'admin' && <button className="boton boton-gris" onClick={() => { setMenu(false); ir('/borrar-cuenta'); }}><Trash2 size={18} /> Borrar mi cuenta</button>}
+            <button className="boton boton-principal" onClick={() => { setMenu(false); void cerrar(); }}><LogOut size={18} /> Cerrar sesión</button>
+          </div>
+        </Ventana>
       )}
     </header>
   );

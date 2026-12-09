@@ -1,0 +1,95 @@
+# Arma la app de Android de BosconiaGo:
+#  - BosconiaGo.aab  → el archivo que se sube a la Play Store (Play Console → Probar y publicar).
+#  - BosconiaGo.apk  → para instalar directo en un celular y probar.
+# Se arma sola cuando cambia la parte Android o a mano: Actions → "Armar app Android" → Run workflow.
+# Las actualizaciones normales NO necesitan subir otra versión: la app carga siempre bosconiago.web.app.
+name: Armar app Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'capacitor.config.ts'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar y compilar la app
+        run: |
+          npm ci
+          npm run build
+          npx cap sync android
+
+      # Llave de subida (secretos LLAVE_B64 y LLAVE_CLAVE en GitHub → Settings → Secrets → Actions).
+      # Sin la llave solo se arma una APK de prueba (no sirve para la Play Store).
+      - name: Preparar la llave de firma
+        env:
+          LLAVE_B64: ${{ secrets.LLAVE_B64 }}
+        run: |
+          if [ -n "$LLAVE_B64" ]; then
+            echo "$LLAVE_B64" | base64 -d > "$RUNNER_TEMP/bosconiago.jks"
+            echo "LLAVE_APK_RUTA=$RUNNER_TEMP/bosconiago.jks" >> "$GITHUB_ENV"
+            echo "FIRMADA=si" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Faltan los secretos LLAVE_B64 y LLAVE_CLAVE: se arma solo una APK de prueba."
+            echo "FIRMADA=no" >> "$GITHUB_ENV"
+          fi
+
+      - name: Armar AAB y APK
+        env:
+          LLAVE_APK_CLAVE: ${{ secrets.LLAVE_CLAVE }}
+          LLAVE_APK_ALIAS: bosconiago
+          NUMERO_VERSION: ${{ github.run_number }}
+        run: |
+          cd android
+          chmod +x gradlew
+          if [ "$FIRMADA" = "si" ]; then
+            ./gradlew bundleRelease assembleRelease --no-daemon
+            cp app/build/outputs/bundle/release/app-release.aab ../BosconiaGo.aab
+            cp app/build/outputs/apk/release/app-release.apk ../BosconiaGo.apk
+          else
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../BosconiaGo.apk
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BosconiaGo-android
+          path: |
+            BosconiaGo.aab
+            BosconiaGo.apk
+          if-no-files-found: ignore
+
+      - name: Publicar en Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-v${{ github.run_number }}
+          name: BosconiaGo Android 1.${{ github.run_number }}
+          body: |
+            **BosconiaGo.aab**: el que se sube a la Play Store (si no aparece, faltan los secretos de la llave).
+            **BosconiaGo.apk**: para instalar directo en un celular Android y probar.
+            La app se actualiza sola con internet; solo hay que subir versión nueva cuando cambia el ícono o los permisos.
+          files: |
+            BosconiaGo.aab
+            BosconiaGo.apk
+          fail_on_unmatched_files: false
+          make_latest: true
