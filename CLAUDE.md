@@ -5,9 +5,10 @@ el precio y el conductor acepta o contraoferta). Más adelante también entregas
 El dueño y administrador es Carlos. No programa: explícale en español sencillo, paso a paso, sin jerga.
 
 ## Negocio (decisiones de Carlos)
-- Carlos cobra una COMISIÓN FIJA por carrera, descontada del SALDO PREPAGO del conductor. Desde 2026-12-08:
-  moto y motocarro (carreras en Bosconia) = $300 (config.comision_fija); CARRO = $1.000 (config.comision_viaje; Carlos lo subió de $500).
-  Conductor con saldo menor a SU comisión no puede conectarse (`comisionDe(config, tipo)`, regla comisionPara).
+- Carlos cobra una COMISIÓN FIJA por carrera, descontada del SALDO PREPAGO del conductor. Desde 2026-12-09, por vehículo:
+  MOTO $200 (config.comision_moto), MOTOCARRO $300 (config.comision_motocarro), CARRO $1.000 (config.comision_viaje).
+  config.comision_fija queda igual a la de moto (compatibilidad). Conductor con saldo menor a SU comisión no puede conectarse
+  (`comisionDe(config, tipo)`, regla comisionPara en firestore.rules; hay que publicar las reglas). Editable en Ajustes.
 - CARRO = solo VIAJES FUERA de Bosconia (Valledupar, Pueblo Nuevo, El Copey, La Loma…, hasta 160 km,
   RADIO_VIAJES_CARRO_KM). Sin precio estándar: el pasajero pide (precio opcional, 0 = "a convenir"), dice cuántos
   viajan (1-4) y cuándo sale ("ahora" o HH:MM); los conductores de carro responden con su precio.

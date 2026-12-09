@@ -105,7 +105,9 @@ export interface Tarifa {
 
 // Documento futuro: `config/general`
 export interface Config {
-  comision_fija: number; // pesos por carrera de moto y motocarro dentro de Bosconia (Carlos 2026-12-08: 300)
+  comision_fija: number; // (antiguo) igual a comision_moto; se deja por compatibilidad
+  comision_moto?: number; // pesos por carrera de MOTO (Carlos 2026-12-09: 200)
+  comision_motocarro?: number; // pesos por carrera de MOTOCARRO (Carlos 2026-12-09: 300)
   comision_viaje?: number; // pesos por viaje en carro fuera de Bosconia (Carlos 2026-12-08: $1.000)
   tarifas: Record<TipoVehiculo, Tarifa>;
   // Cuenta donde los conductores consignan las recargas (Nequi de la esposa de Carlos).
@@ -132,7 +134,9 @@ export const PROMO_INICIAL: Promo = { bono_conductor: 1500, bono_carro: 3000, cu
 export const SERVICIO: Record<TipoVehiculo, 'ciudad' | 'viaje'> = { moto: 'ciudad', motocarro: 'ciudad', carro: 'viaje' };
 
 export function comisionDe(c: Config, tipo?: TipoVehiculo): number {
-  return tipo && SERVICIO[tipo] === 'viaje' ? (c.comision_viaje ?? 1000) : c.comision_fija;
+  if (tipo === 'carro') return c.comision_viaje ?? 1000;
+  if (tipo === 'motocarro') return c.comision_motocarro ?? 300;
+  return c.comision_moto ?? 200;
 }
 
 export const RECARGA_AUTO_INICIAL = { activa: true, max_por_recarga: 50000, max_por_dia: 100000 };
@@ -319,7 +323,7 @@ interface Vivo {
   viajeActivo: Viaje | null;
   viajeConductor: Viaje | null; // viaje que está haciendo el conductor
 }
-const CONFIG_INICIAL: Config = { comision_fija: 300, comision_viaje: 1000, tarifas: TARIFAS_INICIALES, recarga_auto: RECARGA_AUTO_INICIAL, promo: PROMO_INICIAL };
+const CONFIG_INICIAL: Config = { comision_fija: 200, comision_moto: 200, comision_motocarro: 300, comision_viaje: 1000, tarifas: TARIFAS_INICIALES, recarga_auto: RECARGA_AUTO_INICIAL, promo: PROMO_INICIAL };
 const vivo: Vivo = { user: undefined, usuario: undefined, esAdmin: false, config: CONFIG_INICIAL, lugares: [], usuarios: [], viajeActivo: null, viajeConductor: null };
 const oyentes = new Set<() => void>();
 let quitarEscuchas: Unsubscribe[] = [];
@@ -679,7 +683,8 @@ export async function recargarSaldo(conductorId: string, valor: number, por: str
 }
 
 export async function guardarConfig(c: Config) {
-  if (!Number.isFinite(c.comision_fija) || c.comision_fija < 0) throw new Error('Escriba una comisión válida.');
+  for (const v of [c.comision_moto ?? 200, c.comision_motocarro ?? 300]) if (!Number.isFinite(v) || v < 0) throw new Error('Escriba una comisión válida.');
+  c = { ...c, comision_fija: c.comision_moto ?? 200 };
   if (!Number.isFinite(c.comision_viaje ?? 0) || (c.comision_viaje ?? 0) < 0) throw new Error('Escriba una comisión de viajes válida.');
   for (const [tipo, t] of Object.entries(c.tarifas) as [TipoVehiculo, Tarifa][]) {
     if ([t.base, t.por_km, t.minima].some((v) => !Number.isFinite(v) || v < 0)) throw new Error(`Revise la tarifa de ${NOMBRE_VEHICULO[tipo]}.`);

@@ -296,10 +296,14 @@ function Ajustes() {
   return (
     <>
       <section className="tarjeta formulario">
-        <div className="fila-2">
-          <label className="campo"><span>Comisión moto y motocarro (Bosconia)</span>
-            <input inputMode="numeric" value={c.comision_fija.toLocaleString('es-CO')}
-              onChange={(e) => { setBorrador({ ...c, comision_fija: numero(e.target.value) }); setMensaje(null); }} />
+        <div className="fila-3">
+          <label className="campo"><span>Comisión moto</span>
+            <input inputMode="numeric" value={(c.comision_moto ?? 200).toLocaleString('es-CO')}
+              onChange={(e) => { setBorrador({ ...c, comision_moto: numero(e.target.value) }); setMensaje(null); }} />
+          </label>
+          <label className="campo"><span>Comisión motocarro</span>
+            <input inputMode="numeric" value={(c.comision_motocarro ?? 300).toLocaleString('es-CO')}
+              onChange={(e) => { setBorrador({ ...c, comision_motocarro: numero(e.target.value) }); setMensaje(null); }} />
           </label>
           <label className="campo"><span>Comisión carro (viajes fuera)</span>
             <input inputMode="numeric" value={(c.comision_viaje ?? 1000).toLocaleString('es-CO')}
