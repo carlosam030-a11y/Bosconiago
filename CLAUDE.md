@@ -176,7 +176,7 @@ actualiza sola, Firebase (Auth + Firestore + Hosting) y publicación automática
   https://bosconiago.web.app (se actualiza sola). Íconos y splash: pin amarillo sobre negro (/home/claude/herramientas/iconos.py
   los genera). Permisos SOLO: internet, ubicación, cámara, vibración, pantalla encendida.
 - `.github/workflows/android.yml` arma BosconiaGo.aab (Play Store) + BosconiaGo.apk en Releases, firmadas con la LLAVE DE
-  SUBIDA (secretos LLAVE_B64 y LLAVE_CLAVE, alias bosconiago; la llave la tiene Carlos, NUNCA en el repo). Sin secretos: solo APK de prueba.
+  SUBIDA (secretos LLAVE_B64 y LLAVE_CLAVE, alias bosconiago; la llave la tiene Carlos, NUNCA en el repo). Sin secretos: APK de prueba + BosconiaGo-sin-firmar.aab en Releases; Claude lo baja (gh api releases/assets) y lo firma con jarsigner y la llave de /home/claude/llave-bosconiago (2026-12-09: AAB 1.3 firmado así y enviado a Carlos). versionCode = número de corrida: cada AAB nuevo sale con número mayor.
 - Exigencias de Google ya hechas: borrar cuenta en la app (menú Mi cuenta → Borrar mi cuenta) y en la web
   https://bosconiago.web.app/#/borrar-cuenta (`BorrarCuenta.tsx` → `solicitudes_borrado/{uid}` → función `borrarCuenta` borra
   perfil, celular, privado, ubicación, registros únicos y la cuenta; viajes quedan sin nombre/celular). Política en
