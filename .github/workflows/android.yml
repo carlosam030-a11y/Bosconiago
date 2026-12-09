@@ -100,5 +100,6 @@ jobs:
           files: |
             BosconiaGo.aab
             BosconiaGo.apk
+            sin-firmar/BosconiaGo-sin-firmar.aab
           fail_on_unmatched_files: false
           make_latest: true
